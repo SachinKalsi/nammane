@@ -25,9 +25,7 @@ MAX_FAILED_ATTEMPTS = 5
 LOCKOUT_TIME = 43200  # 12 hours in seconds
 
 def get_client_ip():
-    if request.headers.getlist("X-Forwarded-For"):
-        return request.headers.getlist("X-Forwarded-For")[0]
-    return request.remote_addr
+    return request.remote_addr or 'unknown'
 
 def get_lockout_time_remaining(ip):
     record = FAILED_ATTEMPTS.get(ip)
@@ -87,7 +85,7 @@ def login():
         return jsonify({'error': f'Too many failed attempts. Please try again after {format_time_remaining(remaining)}.'}), 429
 
     data = request.get_json(silent=True) or request.form.to_dict()
-    pin = data.get('pin')
+    pin = str(data.get('pin') or '')
     if pin == str(WRITE_PIN):
         reset_failed_attempts(ip)
         return jsonify({'success': True, 'role': 'write'})
@@ -224,7 +222,7 @@ def get_entry_full(entry_id):
     if not entry:
         return jsonify({'error': 'Not found'}), 404
         
-    atts = [a for a in data_service.get_records('Health_Attachments') if a['entry_id'] == entry_id]
+    atts = [a for a in data_service.get_records('Health_Attachments') if a.get('entry_id') == entry_id]
     meds = [m for m in data_service.get_records('Health_Medicines') if m.get('entry_id') == entry_id]
     
     return jsonify({
@@ -295,11 +293,13 @@ def create_insurance():
 def modify_insurance(insurance_id):
     if request.method == 'PUT':
         data = request.get_json(silent=True) or request.form.to_dict()
+        has_existing = 'existing_file_links' in data
         existing = data.pop('existing_file_links', '')
         paths = data_service.handle_files(request.files, 'files', upload_context={'type': 'insurance', 'data': data})
-        all_paths = [p for p in existing.split(',') if p] + paths
-        data['file_paths'] = ",".join(all_paths)
-        data['file_drive_links'] = ",".join(all_paths)
+        if has_existing or paths:
+            all_paths = [p for p in existing.split(',') if p] + paths
+            data['file_paths'] = ",".join(all_paths)
+            data['file_drive_links'] = ",".join(all_paths)
         data_service.update_record('Health_Insurance', insurance_id, data)
         return jsonify({'success': True})
     elif request.method == 'DELETE':
@@ -320,7 +320,7 @@ def get_vault():
 def create_vault_doc():
     data = request.get_json(silent=True) or request.form.to_dict()
     existing = data.pop('existing_file_links', '')
-    paths = data_service.handle_files(request.files, 'files')
+    paths = data_service.handle_files(request.files, 'files', upload_context={'type': 'vault', 'data': data})
     all_paths = [p for p in existing.split(',') if p] + paths
     data['file_paths'] = ",".join(all_paths)
     data['file_drive_links'] = ",".join(all_paths)
@@ -332,11 +332,13 @@ def create_vault_doc():
 def modify_vault_doc(vault_id):
     if request.method == 'PUT':
         data = request.get_json(silent=True) or request.form.to_dict()
+        has_existing = 'existing_file_links' in data
         existing = data.pop('existing_file_links', '')
-        paths = data_service.handle_files(request.files, 'files')
-        all_paths = [p for p in existing.split(',') if p] + paths
-        data['file_paths'] = ",".join(all_paths)
-        data['file_drive_links'] = ",".join(all_paths)
+        paths = data_service.handle_files(request.files, 'files', upload_context={'type': 'vault', 'data': data})
+        if has_existing or paths:
+            all_paths = [p for p in existing.split(',') if p] + paths
+            data['file_paths'] = ",".join(all_paths)
+            data['file_drive_links'] = ",".join(all_paths)
         data_service.update_record('Vault_Documents', vault_id, data)
         return jsonify({'success': True})
     elif request.method == 'DELETE':
@@ -357,7 +359,7 @@ def get_warranty():
 def create_warranty():
     data = request.get_json(silent=True) or request.form.to_dict()
     existing = data.pop('existing_file_links', '')
-    paths = data_service.handle_files(request.files, 'files')
+    paths = data_service.handle_files(request.files, 'files', upload_context={'type': 'warranty', 'data': data})
     all_paths = [p for p in existing.split(',') if p] + paths
     data['file_paths'] = ",".join(all_paths)
     data['file_drive_links'] = ",".join(all_paths)
@@ -369,11 +371,13 @@ def create_warranty():
 def modify_warranty(warranty_id):
     if request.method == 'PUT':
         data = request.get_json(silent=True) or request.form.to_dict()
+        has_existing = 'existing_file_links' in data
         existing = data.pop('existing_file_links', '')
-        paths = data_service.handle_files(request.files, 'files')
-        all_paths = [p for p in existing.split(',') if p] + paths
-        data['file_paths'] = ",".join(all_paths)
-        data['file_drive_links'] = ",".join(all_paths)
+        paths = data_service.handle_files(request.files, 'files', upload_context={'type': 'warranty', 'data': data})
+        if has_existing or paths:
+            all_paths = [p for p in existing.split(',') if p] + paths
+            data['file_paths'] = ",".join(all_paths)
+            data['file_drive_links'] = ",".join(all_paths)
         data_service.update_record('Warranty_Cards', warranty_id, data)
         return jsonify({'success': True})
     elif request.method == 'DELETE':
