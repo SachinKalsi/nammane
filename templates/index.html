@@ -1558,7 +1558,7 @@ function compressImageFile(file) {
         let width = img.width;
         let height = img.height;
         
-        const maxDim = 2560;
+        const maxDim = 3840;
         if (width > maxDim || height > maxDim) {
           if (width > height) {
             height = Math.round((height * maxDim) / width);
@@ -1588,7 +1588,7 @@ function compressImageFile(file) {
           }
           const compressed = new File([blob], name, { type: 'image/jpeg', lastModified: Date.now() });
           resolve(compressed);
-        }, 'image/jpeg', 0.92);
+        }, 'image/jpeg', 0.96);
       };
       img.src = e.target.result;
     };
