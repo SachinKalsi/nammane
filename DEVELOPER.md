@@ -41,6 +41,12 @@ SPREADSHEET_ID=your_google_spreadsheet_id_here
 DRIVE_ROOT_FOLDER_ID=your_google_drive_folder_id_here
 ```
 
+Both PINs are required: the app refuses to start without them.
+
+Optional process environment variables (set them in the systemd unit, because deploys rewrite `.env`):
+- `TRUST_PROXY=1`: set this **only** if a reverse proxy such as nginx sits in front of gunicorn. Otherwise all visitors share the proxy's IP, and one person's wrong PINs lock everyone out.
+- `FLASK_DEBUG=1`: enables the debugger for `python3 app.py`, on localhost only.
+
 ### Google OAuth Credentials
 To communicate with Google APIs, the app expects:
 1. `credentials.json`: Client secrets downloaded from the Google Cloud Console (configured with the Google Sheets API and Google Drive API scopes).
@@ -162,18 +168,24 @@ Stores purchased appliances and products warranties.
 1. **Access Authorization:** When requesting APIs, the client sends the entered PIN in the `X-Access-Pin` request header. 
 2. **Access Control Decorator (`@login_required`):**
    - Intercepts requests. Reads client IP.
-   - If the IP has had $\ge 5$ invalid attempts, it locks the IP for **12 hours** (returns status `429 Too Many Requests`).
+   - If the IP has tried $\ge 5$ *different* wrong PINs (repeats of one stale PIN count once), it locks the IP for **12 hours** (returns status `429 Too Many Requests`).
    - Validates that the PIN matches `WRITE_PIN` for mutations (`POST`, `PUT`, `DELETE`) or `READ_PIN`/`WRITE_PIN` for `GET` requests.
-3. **Login Endpoint (`/api/login`):** Validates the PIN and returns a JSON payload stating the access role (`read` or `write`).
+3. **Login Endpoint (`/api/login`):** Validates the PIN and returns the access role (`read` or `write`) and a `file_token` for opening files.
 
 ### 4.2 Document View Proxying (`/api/drive/proxy`)
 Because Google Drive links are not publicly accessible and require authentication:
-1. When viewing a document on the frontend, links are routed through `/api/drive/proxy?pin=...&link=...&name=...`.
+1. When viewing a document on the frontend, links are routed through `/api/drive/proxy?token=...&link=...&name=...`. The token is signed, expires after 24 hours and is revoked when either PIN changes. The PIN itself never appears in a URL. The signing key is generated on first start in `.file_token_key` (gitignored).
 2. The optional `name` query param comes from the record's name field (attachment name, policy name, document name, product name, etc.) so downloads are named e.g. `Blood_Report.pdf` instead of `proxy.pdf`.
 3. The same proxy is reused on edit-save when new images are uploaded: the client fetches existing Drive files to decide whether to merge images into a PDF (see §5.5).
-4. The backend validates the `pin` argument (applying the lockout rate limits).
+4. The backend validates the `token` argument.
 5. If authorized, the backend extracts the `file_id` from the Google Drive `webViewLink` and calls the Drive API's `get_media()` method to fetch raw bytes.
-6. It streams the raw file bytes back with the original MIME type and a `Content-Disposition: inline; filename="..."` header (falls back to the Drive filename if `name` is omitted).
+6. It streams the raw file bytes back with the original MIME type and a `Content-Disposition: inline; filename="..."` header (falls back to the Drive filename if `name` is omitted). Types other than PDF and common images are sent as `attachment`, so uploaded HTML or SVG can't run script on this origin.
+
+### 4.3 Save Semantics
+- **Retries are safe:** each form keeps one record id, and creating an id that already exists updates it.
+- **Files upload first:** if Drive fails, no half-saved record is written.
+- **Attachments are deleted only when listed in `removed_attachment_ids`**, never because they are missing from the request. The other phone's form may simply be out of date.
+- Updating a missing or deleted record returns `404`. Google failures return `502` with a JSON `error`.
 
 ---
 
@@ -227,14 +239,14 @@ graph TD
   canvas.toBlob((blob) => {
     const croppedFile = new File([blob], filename, { type: 'image/jpeg' });
     // Replace original file in array
-  }, 'image/jpeg', 0.92);
+  }, 'image/jpeg', 0.96);
   ```
 
 ### 5.3 High-Quality Compression (Target ~2MB)
 - Raw photos from modern smartphones are often 10MB+. Uploading multiple uncompressed photos consumes high mobile data and overflows Google Drive limits.
 - Before compilation or upload, images are processed in a canvas:
-  - Scaled proportionally so that the maximum dimension (width or height) is **2560px** (preserves crisp, fine print on invoices).
-  - Exported as JPEG with **0.92** quality.
+  - Scaled proportionally so that the maximum dimension (width or height) is **3840px** (preserves crisp, fine print on invoices).
+  - Exported as JPEG with **0.96** quality.
   - This results in files averaging **1.5MB to 2.5MB** that look identical to the original image but upload much faster.
 
 ### 5.4 Automatic PDF Compilation (jsPDF)

@@ -66,15 +66,13 @@ def main():
 
     # 3. Add headers to all sheets safely
     for tab_name, columns in TABLES.items():
-        # Fetch existing headers
-        try:
-            res = sheets_service.spreadsheets().values().get(
-                spreadsheetId=spreadsheet_id,
-                range=f"{tab_name}!1:1"
-            ).execute()
-            existing_headers = res.get('values', [[]])[0]
-        except Exception:
-            existing_headers = []
+        # Fetch existing headers. Let errors propagate: treating a failed read as
+        # "no headers" would rewrite row 1 and mislabel every existing column.
+        res = sheets_service.spreadsheets().values().get(
+            spreadsheetId=spreadsheet_id,
+            range=f"{tab_name}!1:1"
+        ).execute(num_retries=3)
+        existing_headers = res.get('values', [[]])[0]
 
         # Merge required columns without losing existing ones
         new_headers = list(existing_headers)

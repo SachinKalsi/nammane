@@ -12,6 +12,12 @@ from googleapiclient.http import MediaIoBaseUpload
 
 SCOPES = ['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/drive']
 
+# Retries (with backoff) for rate limits, 5xx and connections that went stale
+RETRIES = 3
+
+class RecordNotFound(Exception):
+    pass
+
 class DataService:
     def __init__(self):
         self.spreadsheet_id = os.environ.get('SPREADSHEET_ID')
@@ -21,7 +27,8 @@ class DataService:
                 
         self.sheets_service = build('sheets', 'v4', credentials=self.credentials) if self.credentials else None
         self.drive_service = build('drive', 'v3', credentials=self.credentials) if self.credentials else None
-        self.lock = threading.Lock()
+        # Reentrant: a read-then-write must hold it throughout
+        self.lock = threading.RLock()
 
     def _get_credentials(self):
         creds = None
@@ -41,26 +48,33 @@ class DataService:
                 token.write(creds.to_json())
         return creds
 
-    # Helper function to get headers for mapping
-    def _get_headers(self, sheet_name):
+    def _read_rows(self, sheet_name):
         with self.lock:
             res = self.sheets_service.spreadsheets().values().get(
                 spreadsheetId=self.spreadsheet_id,
-                range=f"{sheet_name}!1:1"
-            ).execute()
-            return res.get('values', [[]])[0]
+                range=f"{sheet_name}!A:Z"
+            ).execute(num_retries=RETRIES)
+        return res.get('values', [])
+
+    @staticmethod
+    def _find_row(values, record_id):
+        """Return (row index, is_deleted) for an id, or (None, False)."""
+        headers = values[0] if values else []
+        if 'id' not in headers:
+            return None, False
+        id_col = headers.index('id')
+        del_col = headers.index('is_deleted') if 'is_deleted' in headers else None
+        for i, row in enumerate(values[1:], start=1):
+            if len(row) > id_col and row[id_col] == record_id:
+                deleted = del_col is not None and len(row) > del_col and str(row[del_col]).upper() == 'TRUE'
+                return i, deleted
+        return None, False
 
     def get_records(self, sheet_name):
         if not self.sheets_service:
             return []
         
-        with self.lock:
-            res = self.sheets_service.spreadsheets().values().get(
-                spreadsheetId=self.spreadsheet_id,
-                range=f"{sheet_name}!A:Z"
-            ).execute()
-        
-        values = res.get('values', [])
+        values = self._read_rows(sheet_name)
         if not values or len(values) < 2:
             return []
             
@@ -85,11 +99,19 @@ class DataService:
         if 'id' not in data or not data['id']:
             data['id'] = str(uuid.uuid4())
         data['created_at'] = datetime.utcnow().isoformat()
-        
-        headers = self._get_headers(sheet_name)
-        row = ['' if data.get(h) is None else data.get(h) for h in headers]
-        
+
         with self.lock:
+            values = self._read_rows(sheet_name)
+            if not values:
+                raise RuntimeError(f'Sheet {sheet_name} has no header row; run init_gsheets.py')
+            # A retry after a dropped connection carries the same id: update, don't duplicate
+            row_idx, _deleted = self._find_row(values, data['id'])
+            if row_idx is not None:
+                self.update_record(sheet_name, data['id'], data)
+                return data['id']
+
+            row = ['' if data.get(h) is None else data.get(h) for h in values[0]]
+            # No num_retries here: appending is not idempotent
             self.sheets_service.spreadsheets().values().append(
                 spreadsheetId=self.spreadsheet_id,
                 range=f"{sheet_name}!A:A",
@@ -102,53 +124,36 @@ class DataService:
     def update_record(self, sheet_name, record_id, data):
         if not self.sheets_service:
             return
-            
+        data = {k: v for k, v in data.items() if k not in ('id', 'created_at')}
+
+        # Hold the lock across read and write so concurrent edits can't undo each other
         with self.lock:
-            res = self.sheets_service.spreadsheets().values().get(
-                spreadsheetId=self.spreadsheet_id,
-                range=f"{sheet_name}!A:Z"
-            ).execute()
-        
-        values = res.get('values', [])
-        if not values:
-            return
-            
-        headers = values[0]
-        id_index = headers.index('id') if 'id' in headers else 0
-        
-        row_idx = None
-        for i, row in enumerate(values):
-            if i > 0 and len(row) > id_index and row[id_index] == record_id:
-                row_idx = i
-                break
-                
-        if row_idx is not None:
-            # Reconstruct the row
+            values = self._read_rows(sheet_name)
+            row_idx, deleted = self._find_row(values, record_id)
+            if row_idx is None or deleted:
+                raise RecordNotFound(record_id)
+
             current_row = values[row_idx]
             new_row = []
-            for i, h in enumerate(headers):
+            for i, h in enumerate(values[0]):
                 if h in data:
                     new_row.append('' if data[h] is None else data[h])
-                elif i < len(current_row):
-                    new_row.append(current_row[i])
                 else:
-                    new_row.append('')
-                    
-            range_to_update = f"{sheet_name}!A{row_idx + 1}"
-            with self.lock:
-                self.sheets_service.spreadsheets().values().update(
-                    spreadsheetId=self.spreadsheet_id,
-                    range=range_to_update,
-                    valueInputOption="RAW",
-                    body={"values": [new_row]}
-                ).execute()
+                    new_row.append(current_row[i] if i < len(current_row) else '')
+
+            self.sheets_service.spreadsheets().values().update(
+                spreadsheetId=self.spreadsheet_id,
+                range=f"{sheet_name}!A{row_idx + 1}",
+                valueInputOption="RAW",
+                body={"values": [new_row]}
+            ).execute(num_retries=RETRIES)
 
     def _get_or_create_folder(self, folder_name, parent_id):
         if not self.drive_service or not folder_name: return parent_id
         safe_name = folder_name.replace("'", "\\'")
         query = f"name='{safe_name}' and '{parent_id}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false"
         with self.lock:
-            res = self.drive_service.files().list(q=query, spaces='drive', fields='files(id, name)').execute()
+            res = self.drive_service.files().list(q=query, spaces='drive', fields='files(id, name)').execute(num_retries=RETRIES)
             files = res.get('files', [])
             if files:
                 return files[0]['id']
@@ -169,7 +174,10 @@ class DataService:
         return current
 
     def delete_record(self, sheet_name, record_id):
-        self.update_record(sheet_name, record_id, {'is_deleted': 'TRUE'})
+        try:
+            self.update_record(sheet_name, record_id, {'is_deleted': 'TRUE'})
+        except RecordNotFound:
+            pass  # already gone, e.g. deleted on another device
 
     def handle_files(self, req_files, key_prefix='files', upload_context=None):
         paths = []
@@ -208,42 +216,23 @@ class DataService:
                     }
                     media = MediaIoBaseUpload(io.BytesIO(f.read()), mimetype=f.mimetype or 'application/octet-stream', resumable=True)
                     with self.lock:
-                        file = self.drive_service.files().create(body=file_metadata, media_body=media, fields='id, webViewLink').execute()
-                    paths.append(file.get('webViewLink'))
+                        file = self.drive_service.files().create(body=file_metadata, media_body=media, fields='id, webViewLink').execute(num_retries=RETRIES)
+                    if file.get('webViewLink'):
+                        paths.append(file['webViewLink'])
         return paths
 
-    def process_entry_attachments(self, entry_id, req):
-        if not self.sheets_service: 
-            return
-        if 'attachments' not in req.form and not any(k.startswith('att_file_') for k in req.files.keys()):
-            return
-            
-        atts_str = req.form.get('attachments', '[]')
-        try:
-            atts = json.loads(atts_str)
-            if not isinstance(atts, list):
-                atts = []
-        except Exception:
-            atts = []
-            
+    def upload_entry_files(self, entry, req):
+        """Upload att_file_<i> files for a report. Returns {i: [drive links]}."""
         saved_files = {}
-        if self.drive_service:
-            target_folder = self.drive_folder_id
-            
-            # Find Person and Entry context
-            entry = next((e for e in self.get_records('Health_Entries') if e.get('id') == entry_id), None)
-            if entry:
-                person_id = entry.get('person_id')
-                person = next((p for p in self.get_records('People') if p.get('id') == person_id), None)
-                person_name = person.get('name', 'Unknown') if person else 'Unknown'
-                entry_name = entry.get('name', 'Entry')
-                date = entry.get('date', '')
-                folder_name = f"{entry_name}_{date}" if date else entry_name
-                
-                person_name = self._sanitize_folder_name(person_name, 'Unknown')
-                folder_name = self._sanitize_folder_name(folder_name, 'Entry')
-                
-                target_folder = self._ensure_drive_path(['MedicalReports', person_name, folder_name])
+        has_files = any(f and f.filename for k in req.files for f in req.files.getlist(k) if k.startswith('att_file_'))
+        if self.drive_service and has_files:
+            person_id = entry.get('person_id')
+            person = next((p for p in self.get_records('People') if p.get('id') == person_id), None)
+            person_name = self._sanitize_folder_name(person.get('name') if person else '', 'Unknown')
+            entry_name = entry.get('name') or 'Entry'
+            date = entry.get('date') or ''
+            folder_name = self._sanitize_folder_name(f"{entry_name}_{date}" if date else entry_name, 'Entry')
+            target_folder = self._ensure_drive_path(['MedicalReports', person_name, folder_name])
 
             for key in req.files.keys():
                 if key.startswith('att_file_'):
@@ -260,25 +249,40 @@ class DataService:
                             }
                             media = MediaIoBaseUpload(io.BytesIO(file_obj.read()), mimetype=file_obj.mimetype or 'application/octet-stream', resumable=True)
                             with self.lock:
-                                file = self.drive_service.files().create(body=file_metadata, media_body=media, fields='webViewLink').execute()
+                                file = self.drive_service.files().create(body=file_metadata, media_body=media, fields='webViewLink').execute(num_retries=RETRIES)
                             if file.get('webViewLink'):
                                 saved_files[idx].append(file.get('webViewLink'))
-                    
+        return saved_files
+
+    def process_entry_attachments(self, entry_id, req, saved_files):
+        if not self.sheets_service:
+            return
+        if 'attachments' not in req.form and not saved_files:
+            return
+
+        def json_list(field):
+            try:
+                value = json.loads(req.form.get(field) or '[]')
+            except ValueError:
+                return []
+            return value if isinstance(value, list) else []
+
+        atts = [a for a in json_list('attachments') if isinstance(a, dict)]
         existing_atts = [a for a in self.get_records('Health_Attachments') if a.get('entry_id') == entry_id]
         existing_by_id = {a.get('id'): a for a in existing_atts if a.get('id')}
-        submitted_ids = set()
         matched_indices = set()
 
         for att_num, att in enumerate(atts, start=1):
             idx = att.get('file_index', -1)
             if idx in saved_files:
                 matched_indices.add(idx)
-            ext_link = att.get('existing_file_link', '')
+            ext_link = att.get('existing_file_link') or ''
             new_links = saved_files.get(idx, [])
             all_links = [p for p in ext_link.split(',') if p] + [p for p in new_links if p]
             new_path = ",".join(all_links)
-            att_id = att.get('id') if att.get('id') in existing_by_id else str(uuid.uuid4())
-            submitted_ids.add(att_id)
+            # client_id lets a retried save find the row it already created. An id that
+            # was deleted on another device is saved as a new row rather than dropped.
+            att_id = att.get('id') if att.get('id') in existing_by_id else att.get('client_id') or str(uuid.uuid4())
             att_name = (att.get('name') or '').strip() or f"Attachment {att_num}"
             att_data = {
                 'id': att_id,
@@ -299,7 +303,6 @@ class DataService:
         for idx, links in sorted(saved_files.items()):
             if idx not in matched_indices and links:
                 att_id = str(uuid.uuid4())
-                submitted_ids.add(att_id)
                 new_path = ",".join(links)
                 self.create_record('Health_Attachments', {
                     'id': att_id,
@@ -312,9 +315,11 @@ class DataService:
                     'file_drive_link': new_path
                 })
 
-        for ext in existing_atts:
-            if ext.get('id') not in submitted_ids:
-                self.delete_record('Health_Attachments', ext['id'])
+        # Delete only what the user explicitly removed. Inferring it from what is
+        # missing would wipe files added on another device since this form loaded.
+        for att_id in json_list('removed_attachment_ids'):
+            if att_id in existing_by_id:
+                self.delete_record('Health_Attachments', att_id)
 
     def stream_file(self, web_view_link):
         if not self.drive_service or not web_view_link:
@@ -329,12 +334,12 @@ class DataService:
         with self.lock:
             try:
                 # Get the file metadata to find its mimeType and name
-                meta = self.drive_service.files().get(fileId=file_id, fields='mimeType,name').execute()
+                meta = self.drive_service.files().get(fileId=file_id, fields='mimeType,name').execute(num_retries=RETRIES)
                 mime = meta.get('mimeType', 'application/octet-stream')
                 name = meta.get('name') or ''
                 
                 # Fetch raw bytes
-                data = self.drive_service.files().get_media(fileId=file_id).execute()
+                data = self.drive_service.files().get_media(fileId=file_id).execute(num_retries=RETRIES)
                 return data, mime, name
             except Exception as e:
                 print(f"Failed to stream proxy file: {e}")

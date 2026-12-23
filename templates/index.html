@@ -135,12 +135,12 @@ h1,h2,h3,h4 { font-family: 'Lora', serif; }
 .nav-btn {
   flex: 1; display: flex; flex-direction: column;
   align-items: center; padding: 9px 4px 7px;
-  border: none; background: none; color: #aaa;
+  border: none; background: none; color: var(--muted);
   font-size: 0.62rem; font-weight: 500; gap: 3px;
   cursor: pointer; transition: color 0.15s; font-family: 'DM Sans', sans-serif;
 }
 .nav-btn i { font-size: 1.25rem; line-height: 1; }
-.nav-btn.active { color: var(--brand); }
+.nav-btn.active { color: var(--brand); font-weight: 700; box-shadow: inset 0 2px 0 var(--accent); }
 .nav-btn.active i { font-weight: 800; }
 
 /* ── Pages ─────────────────────────────────────────────────────────────── */
@@ -413,7 +413,8 @@ textarea.form-control { resize: vertical; min-height: 80px; }
   padding: 10px 20px; font-size: 0.82rem; font-weight: 500;
   box-shadow: 0 8px 24px rgba(0,0,0,0.2);
   opacity: 0; transform: translateY(8px);
-  transition: all 0.25s; pointer-events: none; white-space: nowrap;
+  transition: all 0.25s; pointer-events: none;
+  width: max-content; max-width: min(88vw, 420px); text-align: center;
 }
 .toast-msg.show { opacity: 1; transform: none; }
 .toast-msg.err { background: var(--danger); }
@@ -467,7 +468,7 @@ textarea.form-control { resize: vertical; min-height: 80px; }
 /* ── Badge ─────────────────────────────────────────────────────────────── */
 .badge-cat {
   display: inline-block; font-size: 0.65rem; font-weight: 600;
-  padding: 2px 8px; border-radius: 20px;
+  padding: 2px 8px; border-radius: 20px; white-space: nowrap;
   background: var(--brand-light); color: var(--brand);
 }
 .badge-ongoing { background: #e8f5e9; color: #2e7d32; }
@@ -496,6 +497,35 @@ textarea.form-control { resize: vertical; min-height: 80px; }
 }
 .people-chip.selected { background: var(--brand); color: #fff; border-color: var(--brand); }
 
+/* ── Read-only PIN: hide only controls that change data ────────────────── */
+body.role-read .write-only { display: none !important; }
+
+/* ── Needs attention / load failure ────────────────────────────────────── */
+.attn-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  padding: 11px 14px; background: none; border: none; border-bottom: 1px solid var(--border);
+  color: var(--text); cursor: pointer;
+}
+.attn-row:last-child { border-bottom: none; }
+.attn-row:hover { background: var(--surface); }
+.attn-row > i { color: var(--accent); font-size: 1.05rem; }
+.attn-text { flex: 1; min-width: 0; font-size: 0.85rem; }
+.attn-text strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.attn-text small { color: var(--muted); font-size: 0.72rem; }
+.attn-when { font-size: 0.75rem; font-weight: 600; color: #a35a04; white-space: nowrap; }
+.attn-when.danger { color: var(--danger); }
+.attn-more { width: 100%; padding: 10px; border: none; background: var(--surface); color: var(--brand-mid); font-size: 0.78rem; font-weight: 600; }
+.load-error {
+  align-items: center; gap: 10px; margin: 12px 16px 0; padding: 10px 14px;
+  background: #fde8e8; color: var(--danger); border: 1px solid #f5c6c6;
+  border-radius: var(--radius); font-size: 0.8rem;
+}
+.load-error span { flex: 1; }
+#app.not-loaded .page { visibility: hidden; }
+body:has(.modal-overlay.show) { overflow: hidden; }
+#login-screen.unlocking .pin-card { visibility: hidden; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 /* ── Desktop layout ──────────────────────────────────────────────────── */
 @media (min-width: 768px) {
   .bottom-nav {
@@ -507,16 +537,17 @@ textarea.form-control { resize: vertical; min-height: 80px; }
   .nav-btn {
     flex-direction: row; justify-content: flex-start;
     padding: 13px 20px; gap: 12px; font-size: 0.85rem;
-    border-radius: 0; width: 100%;
+    border-radius: 0; width: 100%; flex: 0 0 auto;
   }
   .nav-btn i { font-size: 1.1rem; }
   .nav-btn.active {
     background: var(--brand-light); color: var(--brand);
-    border-left: 3px solid var(--brand);
+    border-left: 3px solid var(--brand); box-shadow: none;
   }
   .topbar { padding-left: 220px; }
   .page { margin-left: 200px; padding: 24px 32px 40px; }
-  .toast-wrap { left: calc(200px + 50%); transform: translateX(-50%); }
+  .load-error { margin: 16px 32px 0 232px; }
+  .toast-wrap { left: calc(100px + 50%); bottom: 32px; }
   .modal-overlay { align-items: center; }
   .modal-sheet {
     border-radius: 18px; max-width: 560px;
@@ -557,7 +588,7 @@ textarea.form-control { resize: vertical; min-height: 80px; }
       <button class="pin-btn" data-n="9">9</button>
       <button class="pin-btn" data-n="clr" style="font-size:0.75rem;font-family:'DM Sans',sans-serif;">CLR</button>
       <button class="pin-btn" data-n="0">0</button>
-      <button class="pin-btn" data-n="del"><i class="bi bi-backspace" style="font-size:1rem;"></i></button>
+      <button class="pin-btn" data-n="del" aria-label="Delete"><i class="bi bi-backspace" style="font-size:1rem;"></i></button>
     </div>
     <div class="pin-error" id="pin-error"></div>
   </div>
@@ -572,8 +603,9 @@ textarea.form-control { resize: vertical; min-height: 80px; }
   <div class="topbar">
     <div class="topbar-title">Namma<span>ne</span></div>
     <div class="topbar-actions">
-      <button class="topbar-btn" onclick="showPage('page-search')" title="Search"><i class="bi bi-search"></i></button>
-      <button class="topbar-btn" onclick="doLogout()" title="Lock"><i class="bi bi-lock"></i></button>
+      <button class="topbar-btn" onclick="refreshData()" title="Refresh" aria-label="Refresh"><i class="bi bi-arrow-clockwise"></i></button>
+      <button class="topbar-btn" onclick="showPage('page-search')" title="Search" aria-label="Search"><i class="bi bi-search"></i></button>
+      <button class="topbar-btn" onclick="doLogout()" title="Lock" aria-label="Lock"><i class="bi bi-lock"></i></button>
     </div>
   </div>
 
@@ -585,23 +617,35 @@ textarea.form-control { resize: vertical; min-height: 80px; }
   </div>
 
   <!-- Toast -->
-  <div class="toast-wrap"><div class="toast-msg" id="toast"></div></div>
+  <div class="toast-wrap"><div class="toast-msg" id="toast" role="status" aria-live="polite"></div></div>
+
+  <!-- Load failure -->
+  <div class="load-error" id="load-error" role="alert" style="display:none;">
+    <i class="bi bi-wifi-off"></i><span id="load-error-msg"></span>
+    <button class="btn-xs" onclick="refreshData()">Retry</button>
+  </div>
 
   <!-- ── PAGE: HOME ─────────────────────────────────────── -->
   <div class="page active" id="page-home">
     <div class="filter-strip global-person-filter" style="margin-top:-8px;margin-bottom:16px;"></div>
 
+    <!-- Needs attention -->
+    <div id="attention" style="display:none;margin-bottom:20px;">
+      <div class="section-hd" style="margin-top:0;"><div class="section-title">Needs attention</div></div>
+      <div class="table-wrap" id="attention-list"></div>
+    </div>
+
     <!-- People -->
     <div class="section-hd" style="margin-top:0;">
       <div class="section-title">People</div>
-      <button class="btn-xs primary" onclick="openPersonModal()"><i class="bi bi-plus-lg me-1"></i>Add</button>
+      <button class="btn-xs primary write-only" onclick="openPersonModal()"><i class="bi bi-plus-lg me-1"></i>Add</button>
     </div>
     <div class="table-wrap" style="margin-bottom:4px;">
       <table class="people-table">
-        <thead><tr><th>Name</th><th>Ongoing Medicines</th><th></th></tr></thead>
+        <thead><tr><th>Name</th><th>Current Medicines</th><th></th></tr></thead>
         <tbody id="people-tbody"></tbody>
       </table>
-      <div class="add-person-row" onclick="openPersonModal()">
+      <div class="add-person-row write-only" onclick="openPersonModal()">
         <i class="bi bi-plus-circle"></i> Add Person
       </div>
     </div>
@@ -624,7 +668,7 @@ textarea.form-control { resize: vertical; min-height: 80px; }
   <div class="page" id="page-insurance">
     <div class="page-subhd">
       <h2>Insurance</h2>
-      <button class="btn-secondary-brand" onclick="openInsuranceModal()">
+      <button class="btn-secondary-brand write-only" onclick="openInsuranceModal()">
         <i class="bi bi-plus-lg me-1"></i>Add
       </button>
     </div>
@@ -638,7 +682,7 @@ textarea.form-control { resize: vertical; min-height: 80px; }
   <div class="page" id="page-reports">
     <div class="page-subhd">
       <h2>Medical Reports</h2>
-      <button class="btn-secondary-brand" onclick="openEntryModal()">
+      <button class="btn-secondary-brand write-only" onclick="openEntryModal()">
         <i class="bi bi-plus-lg me-1"></i>Add
       </button>
     </div>
@@ -653,7 +697,7 @@ textarea.form-control { resize: vertical; min-height: 80px; }
   <div class="page" id="page-medicines">
     <div class="page-subhd">
       <h2>Medicines</h2>
-      <button class="btn-secondary-brand" onclick="openMedicineModal()">
+      <button class="btn-secondary-brand write-only" onclick="openMedicineModal()">
         <i class="bi bi-plus-lg me-1"></i>Add
       </button>
     </div>
@@ -668,7 +712,7 @@ textarea.form-control { resize: vertical; min-height: 80px; }
   <div class="page" id="page-vault">
     <div class="page-subhd">
       <h2>Personal Docs</h2>
-      <button class="btn-secondary-brand" onclick="openVaultModal()">
+      <button class="btn-secondary-brand write-only" onclick="openVaultModal()">
         <i class="bi bi-plus-lg me-1"></i>Add
       </button>
     </div>
@@ -683,7 +727,7 @@ textarea.form-control { resize: vertical; min-height: 80px; }
   <div class="page" id="page-warranty">
     <div class="page-subhd">
       <h2>Warranty Cards</h2>
-      <button class="btn-secondary-brand" onclick="openWarrantyModal()">
+      <button class="btn-secondary-brand write-only" onclick="openWarrantyModal()">
         <i class="bi bi-plus-lg me-1"></i>Add
       </button>
     </div>
@@ -713,16 +757,16 @@ textarea.form-control { resize: vertical; min-height: 80px; }
       <i class="bi bi-shield-fill"></i>Insurance
     </button>
     <button class="nav-btn" id="nav-reports" onclick="showPage('page-reports')">
-      <i class="bi bi-file-medical-fill"></i>Medical Reports
+      <i class="bi bi-file-medical-fill"></i>Reports
     </button>
     <button class="nav-btn" id="nav-medicines" onclick="showPage('page-medicines')">
       <i class="bi bi-capsule-pill"></i>Medicines
     </button>
     <button class="nav-btn" id="nav-vault" onclick="showPage('page-vault')">
-      <i class="bi bi-folder2"></i><span>Personal Docs</span>
+      <i class="bi bi-folder2"></i><span>Docs</span>
     </button>
     <button class="nav-btn" id="nav-warranty" onclick="showPage('page-warranty')">
-      <i class="bi bi-shield-check"></i><span>Warranty Cards</span>
+      <i class="bi bi-shield-check"></i><span>Warranty</span>
     </button>
   </nav>
 
@@ -1189,6 +1233,8 @@ let S = {
   vault:     [],
   warranty:  [],
   attachments: [],
+  loadedAt: 0, tokenAt: 0, fileToken: null,
+  draftId: null, removedAttIds: [],
   // filter states
   globalPid:     'all',
   vaultCat:      'All',
@@ -1211,11 +1257,49 @@ let S = {
 // UTILITIES
 // ════════════════════════════════════════════════════════
 const $  = id => document.getElementById(id);
-const fmtDate = d => { try { if(!d) return '—'; return new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}); } catch { return d; } };
+const fmtDate = d => { try { if(!d) return '—'; const x=new Date(d+'T00:00:00'); return isNaN(x) ? String(d).replace(/[<>&"']/g,'') : x.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}); } catch { return d; } };
 const fmtMoney = n => n ? '₹'+Number(n).toLocaleString('en-IN') : '—';
 const genId = () => crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)+Date.now().toString(36);
 const initials = n => (n||'').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
 const getPerson = id => S.people.find(p=>p.id===id) || {};
+// Sortable time; blank or unreadable dates sort last instead of breaking the sort
+const ts = d => { const t = new Date(d||0).getTime(); return isNaN(t) ? 0 : t; };
+const todayISO = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`; };
+const ageOf = dob => {
+  const [y,m,d] = String(dob||'').split('-').map(Number); if(!y||!m||!d) return null;
+  const n = new Date();
+  return n.getFullYear()-y - ((n.getMonth()+1<m || (n.getMonth()+1===m && n.getDate()<d)) ? 1 : 0);
+};
+const shortName = p => {
+  const first = (p.name||'').split(' ')[0];
+  return S.people.filter(x=>(x.name||'').split(' ')[0]===first).length>1 ? p.name : first;
+};
+const coveredNames = ins => parseFileLinks(ins.persons_covered).map(id=>getPerson(id).name||'Removed person').join(', ');
+const whenLabel = m => (m.when_to_take||'').split(',').map(x=>x.trim()).filter(Boolean).join(', ');
+// A short course (e.g. 5 days of antibiotics) is current until its end date, even if not marked ongoing
+const medStatus = m => {
+  if(m.ongoing==='TRUE') return 'ongoing';
+  if(m.from_date && daysUntil(m.from_date)>0 && daysUntil(m.from_date)<9999) return 'upcoming';
+  return m.until_date && daysUntil(m.until_date)>=0 && daysUntil(m.until_date)<9999 ? 'course' : 'stopped';
+};
+const medIsCurrent = m => ['ongoing','course'].includes(medStatus(m));
+const medBadge = m => {
+  const st = medStatus(m);
+  const label = {ongoing:'Ongoing', course:'Until '+fmtDate(m.until_date), upcoming:'Starts '+fmtDate(m.from_date), stopped:'Stopped'}[st];
+  return `<span class="badge-cat ${st==='stopped'?'badge-stopped':'badge-ongoing'}">${escapeAttr(label)}</span>`;
+};
+// Never let a <select> silently fall back to its first person: that files a record under someone else
+function personOptions(selectedId, isNew) {
+  let html = '';
+  if (selectedId && !getPerson(selectedId).id) html = `<option value="${escapeAttr(selectedId)}" selected>Removed person</option>`;
+  else if (!selectedId && isNew && S.people.length === 1) selectedId = S.people[0].id;
+  else if (!selectedId) html = '<option value="" selected>Select person…</option>';
+  return html + S.people.map(p=>`<option value="${p.id}"${selectedId===p.id?' selected':''}>${escapeAttr(p.name)}</option>`).join('');
+}
+function needsPerson() {
+  if (S.people.length) return false;
+  toast('Add a family member first','warn'); openPersonModal(); return true;
+}
 const daysUntil = d => {
   if(!d) return 9999;
   const target = new Date(d+'T00:00:00');
@@ -1224,7 +1308,7 @@ const daysUntil = d => {
   if (isNaN(target.getTime())) return 9999;
   return Math.round((target - today)/(1000*60*60*24));
 };
-const escapeAttr = v => String(v||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const escapeAttr = v => String(v||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/'/g,'&#39;');
 
 function toast(msg, type='ok') {
   const el = $('toast');
@@ -1244,9 +1328,27 @@ function closeModal(id) {
   $(id).classList.remove('show');
 }
 function openModal(id) {
+  $(id).dataset.dirty = '';
   $(id).classList.add('show');
-  $(id).addEventListener('click', e => { if(e.target === $(id)) closeModal(id); }, {once:true});
+  $(id).querySelector('.modal-sheet').scrollTop = 0;
 }
+// Tapping outside or pressing Escape must not throw away a half-filled form
+function dismissModal(el) {
+  if (el.dataset.dirty && !confirm('Discard your changes?')) return;
+  if (el.id === 'cropper-modal') closeCropperModal(); else closeModal(el.id);
+}
+document.querySelectorAll('.modal-overlay').forEach(el => {
+  el.addEventListener('click', e => {
+    if (e.target === el) dismissModal(el);
+    else if (e.target.closest('.chip,.people-chip,.file-item-remove,.remove-row-btn')) el.dataset.dirty = '1';
+  }, true);
+  el.addEventListener('input', () => { el.dataset.dirty = '1'; });
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || $('overlay').classList.contains('show')) return;
+  const open = [...document.querySelectorAll('.modal-overlay.show')].sort((a,b)=>(+a.style.zIndex||0)-(+b.style.zIndex||0));
+  if (open.length) dismissModal(open.pop());
+});
 
 // ════════════════════════════════════════════════════════
 // UPLOAD & CAMERA & PDF & CROPPING UTILITIES
@@ -1431,7 +1533,7 @@ function renderFilesList(prefix) {
     let thumbHtml = '<i class="bi bi-file-earmark" style="font-size: 1.2rem; color: var(--accent);"></i>';
     if (isImg) {
       const url = URL.createObjectURL(f);
-      thumbHtml = `<img src="${url}" style="width: 28px; height: 28px; object-fit: cover; border-radius: 4px;" onload="URL.revokeObjectURL(this.src)">`;
+      thumbHtml = `<img src="${url}" style="width: 28px; height: 28px; object-fit: cover; border-radius: 4px;" onload="window.URL.revokeObjectURL(this.src)">`;
     }
 
     return `
@@ -1439,7 +1541,7 @@ function renderFilesList(prefix) {
         <div style="display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0;">
           ${thumbHtml}
           <div style="display: flex; flex-direction: column; min-width: 0; flex: 1;">
-            <span class="file-item-name" style="font-weight: 500;">${f.name}</span>
+            <span class="file-item-name" style="font-weight: 500;">${escapeAttr(f.name)}</span>
             <span style="font-size: 0.7rem; color: var(--muted);">${sizeStr}</span>
           </div>
         </div>
@@ -1509,13 +1611,15 @@ function applyCrop() {
   if (!currentCropper) return;
   
   const canvas = currentCropper.getCroppedCanvas({
-    maxWidth: 2560,
-    maxHeight: 2560,
+    maxWidth: 3840,
+    maxHeight: 3840,
     imageSmoothingEnabled: true,
     imageSmoothingQuality: 'high'
   });
   
+  if (!canvas) { toast('Could not crop this image','err'); return; }
   canvas.toBlob((blob) => {
+    if (!blob) { toast('Could not crop this image','err'); return; }
     let files = [];
     if (currentCropPrefix === 'im') files = S.insFiles;
     else if (currentCropPrefix === 'vm') files = S.vaultFiles;
@@ -1539,7 +1643,7 @@ function applyCrop() {
     renderFilesList(currentCropPrefix);
     closeCropperModal();
     toast('Image cropped successfully');
-  }, 'image/jpeg', 0.92);
+  }, 'image/jpeg', 0.96);
 }
 
 function compressImageFile(file) {
@@ -1604,12 +1708,10 @@ async function compileImagesToPDF(files, documentTitle = 'Combined Document') {
   for (let i = 0; i < files.length; i++) {
     const file = files[i];
     if (file.type.startsWith('image/')) {
-      const compressed = await compressImageFile(file);
-      
       const dataUrl = await new Promise(res => {
         const r = new FileReader();
         r.onload = (e) => res(e.target.result);
-        r.readAsDataURL(compressed);
+        r.readAsDataURL(file);
       });
       
       if (pageCount > 0) {
@@ -1646,17 +1748,14 @@ async function compileImagesToPDF(files, documentTitle = 'Combined Document') {
 }
 
 async function prepareUploadFiles(files, title) {
-  const images = files.filter(f => f.type.startsWith('image/'));
-  const nonImages = files.filter(f => !f.type.startsWith('image/'));
-  
-  if (images.length >= 2) {
-    const compiledPdf = await compileImagesToPDF(images, title);
-    return [compiledPdf, ...nonImages];
-  } else if (images.length === 1) {
-    const compressed = await compressImageFile(images[0]);
-    return [compressed, ...nonImages];
+  const jpegs = [], others = [];
+  for (const f of files) {
+    const out = await compressImageFile(f);
+    // Formats this browser can't decode (often HEIC) come back unconverted: upload them as they are
+    (out.type === 'image/jpeg' && out !== f ? jpegs : others).push(out);
   }
-  return files;
+  if (jpegs.length >= 2 && window.jspdf) return [await compileImagesToPDF(jpegs, title), ...others];
+  return [...jpegs, ...others];
 }
 
 async function fetchDriveFileAsFile(link) {
@@ -1733,17 +1832,26 @@ async function prepareUploadWithExisting(newFiles, existingLinks, title) {
 // AUTH
 // ════════════════════════════════════════════════════════
 let pin = '';
+let pinBusy = false;
 function updateDots() {
   for(let i=0;i<4;i++) $('d'+i).classList.toggle('filled', i < pin.length);
 }
-document.querySelector('.pin-pad').addEventListener('click', async e => {
-  const btn = e.target.closest('.pin-btn'); if(!btn) return;
-  const n = btn.dataset.n;
+async function pressPin(n) {
+  if(pinBusy) return;
   if(n==='clr') pin='';
   else if(n==='del') pin=pin.slice(0,-1);
   else if(pin.length<4) pin+=n;
   updateDots(); $('pin-error').textContent='';
-  if(pin.length===4) await submitPin();
+  if(pin.length===4) { pinBusy=true; try { await submitPin(); } finally { pinBusy=false; } }
+}
+document.querySelector('.pin-pad').addEventListener('click', e => {
+  const btn = e.target.closest('.pin-btn'); if(btn) pressPin(btn.dataset.n);
+});
+document.addEventListener('keydown', e => {
+  if($('login-screen').style.display==='none' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if(/^[0-9]$/.test(e.key)) pressPin(e.key);
+  else if(e.key==='Backspace') pressPin('del');
+  else if(e.key==='Escape') pressPin('clr');
 });
 
 async function submitPin(autoPin = null) {
@@ -1752,30 +1860,17 @@ async function submitPin(autoPin = null) {
     const r = await fetch(API+'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin: p})});
     const d = await r.json();
     if(r.ok) { 
-        S.currentPin = p; S.role = d.role; 
+        S.currentPin = p; S.role = d.role; S.fileToken = d.file_token; S.tokenAt = Date.now();
         localStorage.setItem('nammane_pin', p);
         
-        // Apply read-only stylings
-        if (!document.getElementById('ro-style')) {
-            const st = document.createElement('style');
-            st.id = 'ro-style';
-            st.innerHTML = `
-              body.role-read .primary { display: none !important; }
-              body.role-read .add-btn { display: none !important; }
-              body.role-read .btn-xs { display: none !important; }
-              body.role-read .btn-secondary-brand { display: none !important; }
-              body.role-read .section-hd button { display: none !important; }
-            `;
-            document.head.appendChild(st);
-        }
         if(S.role === 'read') document.body.classList.add('role-read');
         else document.body.classList.remove('role-read');
 
-        bootApp();
+        await bootApp();
     } else { 
         $('pin-error').textContent=d.error || 'Wrong PIN. Try again.'; 
         pin=''; updateDots(); 
-        if(autoPin) doLogout();
+        if(autoPin && r.status===401) doLogout('Your PIN has changed. Please enter the new one.');
     }
   } catch { $('pin-error').textContent='Cannot reach server.'; pin=''; updateDots(); }
 }
@@ -1783,17 +1878,23 @@ async function submitPin(autoPin = null) {
 async function checkAuth() {
   const savedPin = localStorage.getItem('nammane_pin');
   if (savedPin) {
-    await submitPin(savedPin);
+    $('login-screen').classList.add('unlocking');
+    try { await submitPin(savedPin); } finally { $('login-screen').classList.remove('unlocking'); }
   }
 }
 
-function doLogout() {
-  S.currentPin = null; S.role = null;
+function doLogout(message='') {
+  S.currentPin = null; S.role = null; S.fileToken = null;
+  // Locking must clear the records too, not just cover them up
+  Object.assign(S, {people:[],entries:[],medicines:[],insurance:[],vault:[],warranty:[],attachments:[],globalPid:'all',loadedAt:0});
+  document.querySelectorAll('.modal-overlay.show').forEach(m=>m.classList.remove('show'));
+  $('detail-modal-content').innerHTML = $('person-detail-content').innerHTML = $('search-input').value = '';
+  overlay(false); renderAll();
   localStorage.removeItem('nammane_pin');
   document.body.classList.remove('role-read');
   $('app').style.display='none';
   $('login-screen').style.display='flex';
-  pin=''; updateDots();
+  pin=''; updateDots(); $('pin-error').textContent = message;
 }
 
 // ════════════════════════════════════════════════════════
@@ -1803,15 +1904,37 @@ async function bootApp() {
   $('login-screen').style.display='none';
   $('app').style.display='block';
   overlay(true,'Loading your vault...',20);
+  showPage('page-' + location.hash.slice(1), false);
   await loadAll();
+  if(!S.currentPin) return;
   overlay(false);
   renderAll();
 }
 
+async function refreshData(quiet=false) {
+  if(!S.currentPin) return;
+  if(!quiet) overlay(true,'Refreshing...',40);
+  try {
+    if(Date.now()-S.tokenAt > 6*3600*1000) {
+      const d = await api('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:S.currentPin})});
+      S.fileToken = d.file_token; S.tokenAt = Date.now();
+    }
+  } catch { /* loadAll reports connection problems */ }
+  const ok = await loadAll();
+  if(!S.currentPin) return;
+  if(!quiet) overlay(false);
+  renderAll();
+  if(ok && !quiet) toast('Up to date');
+}
+// Coming back to the app after a while: pick up edits made on other phones
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState==='visible' && S.currentPin && Date.now()-S.loadedAt > 5*60*1000
+     && !document.querySelector('.modal-overlay.show') && !$('overlay').classList.contains('show')) refreshData(true);
+});
+
 function getProxyUrl(link, name='') {
   if(!link) return '';
-  const pin = S.currentPin || localStorage.getItem('nammane_pin') || '';
-  let url = API + '/api/drive/proxy?link=' + encodeURIComponent(link.trim()) + '&pin=' + encodeURIComponent(pin);
+  let url = API + '/api/drive/proxy?link=' + encodeURIComponent(link.trim()) + '&token=' + encodeURIComponent(S.fileToken||'');
   if (name) url += '&name=' + encodeURIComponent(String(name).trim());
   return url;
 }
@@ -1841,8 +1964,14 @@ async function api(path, opts={}) {
   const headers = new Headers(opts.headers || {});
   if(S.currentPin) headers.append('X-Access-Pin', S.currentPin);
   
-  const r = await fetch(API+path, { ...opts, headers });
-  if(!r.ok) throw new Error(await r.text());
+  let r;
+  try { r = await fetch(API+path, { ...opts, headers }); }
+  catch { throw new Error('No connection to the server. Please try again.'); }
+  if(!r.ok) {
+    if(r.status===401) doLogout('Your PIN has changed. Please enter the new one.');
+    const d = await r.json().catch(()=>({}));
+    throw new Error(d.error || `Something went wrong (${r.status}). Please try again.`);
+  }
   return r.json();
 }
 
@@ -1854,10 +1983,22 @@ async function loadAll() {
     ]);
     S.people=people; S.entries=entries; S.medicines=medicines;
     S.insurance=insurance; S.vault=vault; S.attachments=attachments||[]; S.warranty=warranty||[];
-  } catch(e) { toast('Error loading data: '+e.message,'err'); }
+    if(S.globalPid!=='all' && !getPerson(S.globalPid).id) S.globalPid='all';
+    S.loadedAt = Date.now();
+    $('load-error').style.display='none';
+    return true;
+  } catch(e) {
+    $('load-error-msg').textContent = (S.loadedAt ? 'Showing older data. ' : 'Your records could not be loaded. They are safe. ') + e.message;
+    $('load-error').style.display='flex';
+    return false;
+  }
 }
 
 function renderAll() {
+  // After a failed first load, "No people found" would look like data loss
+  $('app').classList.toggle('not-loaded', !S.loadedAt);
+  renderAttention();
+  renderSearch();
   renderPeople();
   renderInsurancePage();
   renderReportsPage();
@@ -1872,13 +2013,22 @@ function renderAll() {
 // ════════════════════════════════════════════════════════
 // NAVIGATION
 // ════════════════════════════════════════════════════════
-function showPage(id) {
+function showPage(id, push=true) {
+  if(!$(id) || !$(id).classList.contains('page')) id='page-home';
+  if(push && location.hash !== '#'+id.slice(5)) history.pushState(null,'','#'+id.slice(5));
+  window.scrollTo(0,0);
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
   $(id).classList.add('active');
   const map = {'page-home':'nav-home','page-insurance':'nav-insurance','page-reports':'nav-reports','page-medicines':'nav-medicines','page-vault':'nav-vault','page-warranty':'nav-warranty'};
   if(map[id]) $(map[id]).classList.add('active');
+  if(id==='page-search') $('search-input').focus();
 }
+// Browser / phone back button moves between pages instead of leaving the app
+window.addEventListener('popstate', () => {
+  ['detail-modal','person-detail-modal'].forEach(closeModal);
+  showPage('page-' + location.hash.slice(1), false);
+});
 
 // ════════════════════════════════════════════════════════
 // PERSON FILTERS (shared utility)
@@ -1886,7 +2036,7 @@ function showPage(id) {
 function buildFilterStrip(containerId, currentPid, onChange) {
   const el = $(containerId); if(!el) return;
   el.innerHTML = `<button class="fpill ${currentPid==='all'?'active':''}" data-pid="all">All</button>`
-    + S.people.map(p=>`<button class="fpill ${currentPid===p.id?'active':''}" data-pid="${p.id}">${p.name.split(' ')[0]}</button>`).join('');
+    + S.people.map(p=>`<button class="fpill ${currentPid===p.id?'active':''}" data-pid="${p.id}">${escapeAttr(shortName(p))}</button>`).join('');
   el.querySelectorAll('.fpill').forEach(btn => btn.addEventListener('click',()=>{
     el.querySelectorAll('.fpill').forEach(b=>b.classList.remove('active'));
     btn.classList.add('active');
@@ -1898,7 +2048,7 @@ function rebuildPersonFilters() {
   const strips = document.querySelectorAll('.global-person-filter');
   strips.forEach(el => {
     el.innerHTML = `<button class="fpill ${S.globalPid==='all'?'active':''}" data-pid="all">All</button>`
-      + S.people.map(p=>`<button class="fpill ${S.globalPid===p.id?'active':''}" data-pid="${p.id}">${p.name.split(' ')[0]}</button>`).join('');
+      + S.people.map(p=>`<button class="fpill ${S.globalPid===p.id?'active':''}" data-pid="${p.id}">${escapeAttr(shortName(p))}</button>`).join('');
     el.querySelectorAll('.fpill').forEach(btn => btn.addEventListener('click', () => {
       S.globalPid = btn.dataset.pid;
       renderAll();
@@ -1919,17 +2069,17 @@ function renderPeople() {
     return;
   }
   tbody.innerHTML = list.map(p => {
-    const meds = S.medicines.filter(m=>m.person_id===p.id && m.ongoing==='TRUE').map(m=>m.medicine_name);
+    const meds = S.medicines.filter(m=>m.person_id===p.id && medIsCurrent(m)).map(m=>m.medicine_name);
     const medDisplay = meds.length ? meds.join(', ') : null;
-    return `<tr>
+    return `<tr style="cursor:pointer;" onclick="openPersonDetail('${p.id}')">
       <td>
-        <div class="person-name-cell">${p.name}</div>
-        <div class="person-rel">${[p.relation, p.blood_group].filter(Boolean).join(' · ')||''}</div>
+        <div class="person-name-cell">${escapeAttr(p.name)}</div>
+        <div class="person-rel">${escapeAttr([p.relation, p.blood_group].filter(Boolean).join(' · ')||'')}</div>
       </td>
-      <td class="${medDisplay?'meds-cell':'meds-cell none'}">${medDisplay||'—'}</td>
+      <td class="${medDisplay?'meds-cell':'meds-cell none'}">${escapeAttr(medDisplay||'—')}</td>
       <td style="white-space:nowrap;text-align:right;">
-        <button class="btn-xs" style="margin-right:4px;" onclick="openPersonDetail('${p.id}')">View More</button>
-        <button class="btn-xs primary" onclick="openPersonModal('${p.id}')">Edit</button>
+        <button class="btn-xs" onclick="event.stopPropagation();openPersonDetail('${p.id}')">View</button>
+        <button class="btn-xs primary write-only" onclick="event.stopPropagation();openPersonModal('${p.id}')">Edit</button>
       </td>
     </tr>`;
   }).join('');
@@ -1939,20 +2089,53 @@ function renderPeople() {
 // HOME — MEDICINES
 // ════════════════════════════════════════════════════════
 function renderHomeMeds() {
-  let meds = S.medicines.filter(m=>m.ongoing==='TRUE');
+  let meds = S.medicines.filter(medIsCurrent);
   if(S.globalPid!=='all') meds=meds.filter(m=>m.person_id===S.globalPid);
   meds = meds.slice(0,5);
   const el = $('home-meds-list');
   if(!el) return;
-  if(!meds.length){ el.innerHTML='<div class="empty-state"><i class="bi bi-capsule"></i><p>No ongoing medicines</p></div>'; return; }
+  if(!meds.length){ el.innerHTML='<div class="empty-state"><i class="bi bi-capsule"></i><p>No current medicines</p></div>'; return; }
   el.innerHTML = `<div class="card-base" style="padding:10px 14px;">${meds.map(m=>`
-    <div class="med-row" onclick="openMedicineModal('${m.id}')">
+    <div class="med-row" style="cursor:pointer;" onclick="openMedicineDetail('${m.id}')">
       <div class="med-dot"></div>
       <div style="flex:1;">
-        <div class="med-name">${m.medicine_name} <span style="font-weight:400;color:var(--muted);font-size:0.75rem;">${m.dosage||''}</span></div>
-        <div class="med-meta">${getPerson(m.person_id).name||'—'} · ${m.when_to_take||''}</div>
+        <div class="med-name">${escapeAttr(m.medicine_name)} <span style="font-weight:400;color:var(--muted);font-size:0.75rem;">${escapeAttr(m.dosage||'')}</span></div>
+        <div class="med-meta">${escapeAttr(getPerson(m.person_id).name||'—')} · ${escapeAttr(whenLabel(m))}</div>
       </div>
     </div>`).join('')}</div>`;
+}
+
+// ════════════════════════════════════════════════════════
+// HOME — NEEDS ATTENTION
+// ════════════════════════════════════════════════════════
+function attentionItems() {
+  const items = [];
+  const add = (date, min, max, icon, title, what, open) => {
+    const days = daysUntil(date);
+    if(date && days>=min && days<=max) items.push({days,date,icon,title,what,open});
+  };
+  const mine = pid => S.globalPid==='all' || pid===S.globalPid;
+  S.insurance.filter(i=>S.globalPid==='all'||parseFileLinks(i.persons_covered).includes(S.globalPid)).forEach(i=>{
+    const name = i.policy_name||i.provider, open = `openInsuranceDetail('${i.id}')`;
+    add(i.premium_due_date,-Infinity,30,'bi-shield',name,'Premium due',open);
+    if(i.renewal_date!==i.premium_due_date) add(i.renewal_date,-30,30,'bi-shield',name,'Policy renewal',open);
+  });
+  S.entries.filter(e=>mine(e.person_id)).forEach(e=>add(e.next_visit_date,0,14,'bi-calendar-heart',e.name,'Next visit · '+(getPerson(e.person_id).name||'—'),`openEntryDetail('${e.id}')`));
+  S.vault.filter(d=>mine(d.person_id)).forEach(d=>add(d.expiry_date,-Infinity,60,'bi-person-vcard',d.name,'Document expiry · '+(d.person_id?getPerson(d.person_id).name||'—':'Family'),`openVaultDetail('${d.id}')`));
+  if(S.globalPid==='all') S.warranty.forEach(w=>add(w.warranty_till,0,30,'bi-shield-check',w.product,'Warranty ends',`openWarrantyDetail('${w.id}')`));
+  return items.sort((a,b)=>a.days-b.days);
+}
+function renderAttention() {
+  const items = attentionItems();
+  $('attention').style.display = items.length ? '' : 'none';
+  const shown = S.attentionAll ? items : items.slice(0,4);
+  $('attention-list').innerHTML = shown.map(i=>`
+    <button type="button" class="attn-row" onclick="${i.open}">
+      <i class="bi ${i.icon}"></i>
+      <span class="attn-text"><strong>${escapeAttr(i.title)}</strong><small>${escapeAttr(i.what)} · ${escapeAttr(fmtDate(i.date))}</small></span>
+      <span class="attn-when ${i.days<=7?'danger':''}">${i.days<0?`${-i.days}d overdue`:i.days===0?'Today':i.days===1?'Tomorrow':`in ${i.days}d`}</span>
+    </button>`).join('')
+    + (items.length>shown.length ? `<button type="button" class="attn-more" onclick="S.attentionAll=true;renderAttention()">Show ${items.length-shown.length} more</button>` : '');
 }
 
 // ════════════════════════════════════════════════════════
@@ -1968,12 +2151,12 @@ function insCardHtml(ins) {
   const days = daysUntil(ins.premium_due_date);
   const cls  = days<=7?'danger':days<=30?'warn':'';
   const dueLabel = ins.premium_due_date ? (days<0?'Overdue':days===0?'Due today':`Due in ${days}d`) : '—';
-  const persons  = (ins.persons_covered||'').split(',').map(id=>getPerson(id.trim()).name||id).filter(Boolean).join(', ');
+  const persons  = coveredNames(ins);
   return `<div class="ins-card ${cls}" onclick="openInsuranceDetail('${ins.id}')">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;">
       <div>
-        <div class="ins-name">${ins.policy_name||ins.provider}</div>
-        <div class="ins-meta">${ins.provider} · ${ins.type} · ${persons}</div>
+        <div class="ins-name">${escapeAttr(ins.policy_name||ins.provider)}</div>
+        <div class="ins-meta">${escapeAttr(ins.provider)} · ${escapeAttr(ins.type)} · ${escapeAttr(persons)}</div>
         <div class="ins-meta">Sum insured: ${fmtMoney(ins.sum_insured)}</div>
       </div>
       <div style="text-align:right;">
@@ -1988,9 +2171,10 @@ function insCardHtml(ins) {
 // ════════════════════════════════════════════════════════
 // HOME — VAULT
 // ════════════════════════════════════════════════════════
-function getVaultExpiryBadge(d) {
-  if (!d || !d.expiry_date) return '';
-  const days = daysUntil(d.expiry_date);
+const getVaultExpiryBadge = d => expiryBadge(d?.expiry_date);
+function expiryBadge(date) {
+  if (!date) return '';
+  const days = daysUntil(date);
   if (days < 0) return '<span class="badge-cat" style="background:#fde8e8;color:var(--danger);margin-left:6px;">Expired</span>';
   if (days === 0) return '<span class="badge-cat" style="background:#fde8e8;color:var(--danger);margin-left:6px;">Expires today</span>';
   if (days <= 60) return `<span class="badge-cat" style="background:#fef3c7;color:var(--warning);margin-left:6px;">Expires in ${days}d</span>`;
@@ -2013,7 +2197,7 @@ function renderHomeVault() {
     const aUrg = da <= 60 ? da : 9999;
     const bUrg = db <= 60 ? db : 9999;
     if (aUrg !== bUrg) return aUrg - bUrg;
-    return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+    return ts(b.created_at) - ts(a.created_at);
   });
   const docs = list.slice(0,3);
   if(!docs.length){ el.innerHTML='<div class="empty-state"><i class="bi bi-folder2"></i><p>No documents found</p></div>'; return; }
@@ -2054,13 +2238,13 @@ function renderInsurancePage() {
       : days===0 ? 'Today!'
       : days<=7 ? `${days}d left`
       : fmtDate(ins.premium_due_date);
-    const persons = (ins.persons_covered||'').split(',').map(id=>getPerson(id.trim()).name||id).filter(Boolean).join(', ');
+    const persons = coveredNames(ins);
     return `<tr onclick="openInsuranceDetail('${ins.id}')">
-      <td><div style="font-weight:600;">${ins.provider}</div><div style="font-size:0.7rem;color:var(--muted);">${ins.policy_name||''}</div></td>
-      <td><span class="badge-cat">${ins.type}</span></td>
+      <td><div style="font-weight:600;">${escapeAttr(ins.provider)}</div><div style="font-size:0.7rem;color:var(--muted);">${escapeAttr(ins.policy_name||'')}</div></td>
+      <td><span class="badge-cat">${escapeAttr(ins.type)}</span></td>
       <td class="${dueCls}">${dueStr}</td>
-      <td class="ins-col-hide" style="font-size:0.78rem;color:var(--muted);">${ins.policy_number||'—'}</td>
-      <td class="ins-col-hide" style="font-size:0.78rem;">${persons}</td>
+      <td class="ins-col-hide" style="font-size:0.78rem;color:var(--muted);">${escapeAttr(ins.policy_number||'—')}</td>
+      <td class="ins-col-hide" style="font-size:0.78rem;">${escapeAttr(persons)}</td>
       <td><button class="btn-xs" onclick="event.stopPropagation();openInsuranceDetail('${ins.id}')">View</button></td>
     </tr>`;
   }).join('');
@@ -2070,7 +2254,7 @@ function renderInsurancePage() {
       <thead><tr>
         <th>Provider</th>
         <th>Type</th>
-        <th>Renew Date</th>
+        <th>Premium Due</th>
         <th class="ins-col-hide">Policy No.</th>
         <th class="ins-col-hide">Covered</th>
         <th></th>
@@ -2086,7 +2270,7 @@ function renderInsurancePage() {
 function renderReportsPage() {
   let list = [...S.entries];
   if(S.globalPid!=='all') list=list.filter(e=>e.person_id===S.globalPid);
-  list.sort((a,b)=>new Date(b.date)-new Date(a.date));
+  list.sort((a,b)=>ts(b.date)-ts(a.date));
   const shown = list.slice(0,S.repLimit);
   const el = $('reports-list');
   if(!shown.length){
@@ -2100,10 +2284,10 @@ function renderReportsPage() {
       <th>Name</th><th>Person</th><th>Date</th><th>Doctor</th>
     </tr></thead>
     <tbody>${shown.map(e=>`<tr onclick="openEntryDetail('${e.id}')">
-      <td style="font-weight:600;">${e.name}</td>
-      <td>${getPerson(e.person_id).name||'—'}</td>
+      <td style="font-weight:600;">${escapeAttr(e.name)}</td>
+      <td>${escapeAttr(getPerson(e.person_id).name||'—')}</td>
       <td style="white-space:nowrap;">${fmtDate(e.date)}</td>
-      <td style="color:var(--muted);">${e.doctor||'—'}</td>
+      <td style="color:var(--muted);">${escapeAttr(e.doctor||'—')}</td>
     </tr>`).join('')}</tbody>
   </table></div>`;
 
@@ -2117,7 +2301,7 @@ function loadMoreReports() { S.repLimit+=10; renderReportsPage(); }
 function renderMedicinesPage() {
   let list = [...S.medicines];
   if(S.globalPid!=='all') list=list.filter(m=>m.person_id===S.globalPid);
-  list.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  list.sort((a,b)=>medIsCurrent(b)-medIsCurrent(a) || ts(b.created_at)-ts(a.created_at));
   const shown = list.slice(0,S.medLimit);
   const el = $('medicines-list');
   if(!shown.length){
@@ -2127,24 +2311,21 @@ function renderMedicinesPage() {
   }
 
   const rows = shown.map(m=>`
-    <tr onclick="openMedicineModal('${m.id}')">
+    <tr onclick="openMedicineDetail('${m.id}')">
       <td>
-        <div style="font-weight:600;">${m.medicine_name}</div>
-        <div style="font-size:0.7rem;color:var(--muted);">${m.dosage||''}</div>
+        <div style="font-weight:600;">${escapeAttr(m.medicine_name)}</div>
+        <div style="font-size:0.7rem;color:var(--muted);">${escapeAttr(m.dosage||'')}</div>
       </td>
-      <td style="font-size:0.78rem;">${getPerson(m.person_id).name||'—'}</td>
-      <td style="font-size:0.75rem;color:var(--muted);">${m.when_to_take||'—'}</td>
-      <td style="font-size:0.75rem;color:var(--muted);">${fmtDate(m.from_date)}</td>
-      <td style="text-align:center;">
-        <input type="checkbox" ${m.ongoing==='TRUE'?'checked':''} disabled
-          style="width:16px;height:16px;accent-color:var(--brand);cursor:default;">
-      </td>
+      <td style="font-size:0.78rem;">${escapeAttr(getPerson(m.person_id).name||'—')}</td>
+      <td style="font-size:0.75rem;color:var(--muted);">${escapeAttr(whenLabel(m)||'—')}</td>
+      <td class="ins-col-hide" style="font-size:0.75rem;color:var(--muted);">${fmtDate(m.from_date)}</td>
+      <td>${medBadge(m)}</td>
     </tr>`).join('');
 
   el.innerHTML = `<div class="table-wrap">
     <table class="entry-table">
       <thead><tr>
-        <th>Medicine</th><th>Person</th><th>When</th><th>From</th><th style="text-align:center;">Ongoing</th>
+        <th>Medicine</th><th>Person</th><th>When</th><th class="ins-col-hide">From</th><th>Status</th>
       </tr></thead>
       <tbody>${rows}</tbody>
     </table>
@@ -2181,7 +2362,7 @@ function renderVaultPage() {
     const aUrg = da <= 60 ? da : 9999;
     const bUrg = db <= 60 ? db : 9999;
     if (aUrg !== bUrg) return aUrg - bUrg;
-    return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+    return ts(b.created_at) - ts(a.created_at);
   });
   const el = $('vault-list');
   if(!list.length){ el.innerHTML='<div class="empty-state"><i class="bi bi-folder2"></i><p>No documents found</p></div>'; return; }
@@ -2191,8 +2372,9 @@ function renderVaultPage() {
 // ════════════════════════════════════════════════════════
 // SEARCH
 // ════════════════════════════════════════════════════════
-$('search-input').addEventListener('input', e => {
-  const q = e.target.value.trim().toLowerCase();
+$('search-input').addEventListener('input', renderSearch);
+function renderSearch() {
+  const q = $('search-input').value.trim().toLowerCase();
   const el = $('search-results');
   if(q.length<2){ el.innerHTML='<div class="empty-state"><i class="bi bi-search"></i><p>Type to search everything</p></div>'; return; }
 
@@ -2214,18 +2396,19 @@ $('search-input').addEventListener('input', e => {
     el.innerHTML=`<div class="empty-state"><i class="bi bi-search"></i><p>No results for "<strong>${escapeAttr(q)}</strong>"</p></div>`; return;
   }
   if(entries.length) html+=`<div class="detail-section-title" style="margin-bottom:8px;">Medical Reports (${entries.length})</div>`+entries.map(e=>`<div class="card-base card-tap" onclick="openEntryDetail('${e.id}')"><div style="font-weight:600;font-size:0.85rem;">${escapeAttr(e.name)}</div><div style="font-size:0.72rem;color:var(--muted);">${escapeAttr(getPerson(e.person_id).name||'—')} · ${fmtDate(e.date)}</div></div>`).join('');
-  if(meds.length) html+=`<div class="detail-section-title" style="margin:12px 0 8px;">Medicines (${meds.length})</div>`+meds.map(m=>`<div class="card-base card-tap" onclick="openMedicineModal('${m.id}')"><div style="font-weight:600;font-size:0.85rem;">${escapeAttr(m.medicine_name)}</div><div style="font-size:0.72rem;color:var(--muted);">${escapeAttr(getPerson(m.person_id).name||'—')} · ${escapeAttr(m.dosage||'')}</div></div>`).join('');
+  if(meds.length) html+=`<div class="detail-section-title" style="margin:12px 0 8px;">Medicines (${meds.length})</div>`+meds.map(m=>`<div class="card-base card-tap" onclick="openMedicineDetail('${m.id}')"><div style="font-weight:600;font-size:0.85rem;">${escapeAttr(m.medicine_name)}</div><div style="font-size:0.72rem;color:var(--muted);">${escapeAttr(getPerson(m.person_id).name||'—')} · ${escapeAttr(m.dosage||'')}</div></div>`).join('');
   if(ins.length) html+=`<div class="detail-section-title" style="margin:12px 0 8px;">Insurance (${ins.length})</div>`+ins.map(i=>insCardHtml(i)).join('');
   if(vault.length) html+=`<div class="detail-section-title" style="margin:12px 0 8px;">Documents (${vault.length})</div>`+vault.map(d=>vaultCardHtml(d)).join('');
   if(warranty.length) html+=`<div class="detail-section-title" style="margin:12px 0 8px;">Warranty Cards (${warranty.length})</div>`+warranty.map(w=>`<div class="card-base card-tap" onclick="openWarrantyDetail('${w.id}')"><div style="font-weight:600;font-size:0.85rem;">${escapeAttr(w.product)}</div><div style="font-size:0.72rem;color:var(--muted);">Warranty till ${fmtDate(w.warranty_till)}</div></div>`).join('');
   if(people.length) html+=`<div class="detail-section-title" style="margin:12px 0 8px;">People (${people.length})</div>`+people.map(p=>`<div class="card-base card-tap" onclick="openPersonDetail('${p.id}')"><div style="font-weight:600;font-size:0.85rem;">${escapeAttr(p.name)}</div><div style="font-size:0.72rem;color:var(--muted);">${escapeAttr(p.relation||'—')}</div></div>`).join('');
   el.innerHTML = html;
-});
+}
 
 // ════════════════════════════════════════════════════════
 // PERSON MODAL (add/edit)
 // ════════════════════════════════════════════════════════
 function openPersonModal(pid=null) {
+  S.draftId = genId();
   S.editingPersonId = pid;
   const p = pid ? S.people.find(x=>x.id===pid) : null;
   $('person-modal-title').textContent = p ? 'Edit Person' : 'Add Person';
@@ -2252,7 +2435,7 @@ async function savePerson() {
   try {
     const pid = $('pm-id').value;
     if(pid) await api('/api/people/'+pid,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-    else await api('/api/people',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:genId(),...payload})});
+    else await api('/api/people',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:S.draftId,...payload})});
     await loadAll(); renderAll();
     closeModal('person-modal'); overlay(false); toast(pid?'Person updated':'Person added');
   } catch(e){ overlay(false); toast(e.message,'err'); }
@@ -2274,31 +2457,31 @@ async function deletePerson() {
 // ════════════════════════════════════════════════════════
 function openPersonDetail(pid) {
   const p = S.people.find(x=>x.id===pid); if(!p) return;
-  const meds    = S.medicines.filter(m=>m.person_id===pid&&m.ongoing==='TRUE');
-  const entries = S.entries.filter(e=>e.person_id===pid).sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,3);
-  const age     = p.dob ? Math.floor((Date.now()-new Date(p.dob))/(365.25*24*3600*1000)) : null;
+  const meds    = S.medicines.filter(m=>m.person_id===pid&&medIsCurrent(m));
+  const entries = S.entries.filter(e=>e.person_id===pid).sort((a,b)=>ts(b.date)-ts(a.date)).slice(0,3);
+  const age     = ageOf(p.dob);
 
   $('person-detail-content').innerHTML=`
     <div style="margin-bottom:18px;">
-      <div style="font-family:'Lora',serif;font-size:1.2rem;font-weight:600;">${p.name}</div>
-      <div style="font-size:0.78rem;color:var(--muted);margin-top:3px;">${[p.relation,age?age+' yrs':null,p.blood_group].filter(Boolean).join(' · ')}</div>
-      ${p.allergies?`<div style="font-size:0.75rem;color:var(--danger);margin-top:4px;"><i class="bi bi-exclamation-triangle me-1"></i>Allergies: ${p.allergies}</div>`:''}
+      <div style="font-family:'Lora',serif;font-size:1.2rem;font-weight:600;">${escapeAttr(p.name)}</div>
+      <div style="font-size:0.78rem;color:var(--muted);margin-top:3px;">${escapeAttr([p.relation,age!==null?age+' yrs':null,p.blood_group].filter(Boolean).join(' · '))}</div>
+      ${p.allergies?`<div style="font-size:0.75rem;color:var(--danger);margin-top:4px;"><i class="bi bi-exclamation-triangle me-1"></i>Allergies: ${escapeAttr(p.allergies)}</div>`:''}
     </div>
 
     ${p.description?`<div class="detail-section">
       <div class="detail-section-title">Medical History</div>
-      <div class="card-base" style="white-space:pre-wrap;font-size:0.82rem;line-height:1.6;">${p.description}</div>
-      <button class="btn-xs" style="margin-top:8px;width:auto;padding:6px 14px;" onclick="closeModal('person-detail-modal');openPersonModal('${p.id}')">Edit History</button>
-    </div>`:'<div class="detail-section"><div class="detail-section-title">Medical History</div><p style="font-size:0.8rem;color:var(--muted);">No history added. <button class="btn-xs" onclick="closeModal(\'person-detail-modal\');openPersonModal(\'${p.id}\')" style="width:auto;padding:4px 10px;">Add</button></p></div>'}
+      <div class="card-base" style="white-space:pre-wrap;font-size:0.82rem;line-height:1.6;">${escapeAttr(p.description)}</div>
+      <button class="btn-xs write-only" style="margin-top:8px;width:auto;padding:6px 14px;" onclick="closeModal('person-detail-modal');openPersonModal('${p.id}')">Edit History</button>
+    </div>`:`<div class="detail-section"><div class="detail-section-title">Medical History</div><p style="font-size:0.8rem;color:var(--muted);">No history added. <button class="btn-xs write-only" onclick="closeModal('person-detail-modal');openPersonModal('${p.id}')" style="width:auto;padding:4px 10px;">Add</button></p></div>`}
 
     <div class="detail-section">
       <div class="detail-section-title">Current Medicines</div>
-      ${meds.length ? `<div class="card-base" style="padding:10px 14px;">${meds.map(m=>`<div class="med-row"><div class="med-dot"></div><div><div class="med-name">${m.medicine_name} <span style="font-weight:400;color:var(--muted);font-size:0.75rem;">${m.dosage||''}</span></div><div class="med-meta">${m.when_to_take||''} · Since ${fmtDate(m.from_date)}</div></div></div>`).join('')}</div>` : '<p style="font-size:0.8rem;color:var(--muted);">No ongoing medicines</p>'}
+      ${meds.length ? `<div class="card-base" style="padding:10px 14px;">${meds.map(m=>`<div class="med-row"><div class="med-dot"></div><div><div class="med-name">${escapeAttr(m.medicine_name)} <span style="font-weight:400;color:var(--muted);font-size:0.75rem;">${escapeAttr(m.dosage||'')}</span></div><div class="med-meta">${escapeAttr(whenLabel(m))} · Since ${fmtDate(m.from_date)}</div></div></div>`).join('')}</div>` : '<p style="font-size:0.8rem;color:var(--muted);">No ongoing medicines</p>'}
     </div>
 
     <div class="detail-section">
       <div class="detail-section-title">Recent Medical Reports</div>
-      ${entries.length ? entries.map(e=>`<div class="card-base card-tap" onclick="closeModal('person-detail-modal');openEntryDetail('${e.id}')"><div style="font-weight:600;font-size:0.85rem;">${e.name}</div><div style="font-size:0.72rem;color:var(--muted);">${fmtDate(e.date)} · ${e.doctor||'No doctor'}</div></div>`).join('') : '<p style="font-size:0.8rem;color:var(--muted);">No reports</p>'}
+      ${entries.length ? entries.map(e=>`<div class="card-base card-tap" onclick="closeModal('person-detail-modal');openEntryDetail('${e.id}')"><div style="font-weight:600;font-size:0.85rem;">${escapeAttr(e.name)}</div><div style="font-size:0.72rem;color:var(--muted);">${fmtDate(e.date)} · ${escapeAttr(e.doctor||'No doctor')}</div></div>`).join('') : '<p style="font-size:0.8rem;color:var(--muted);">No reports</p>'}
     </div>`;
   openModal('person-detail-modal');
 }
@@ -2307,11 +2490,13 @@ function openPersonDetail(pid) {
 // ENTRY MODAL (add/edit medical report)
 // ════════════════════════════════════════════════════════
 function openEntryModal(eid=null) {
+  if(!eid && needsPerson()) return;
+  S.draftId = genId(); S.removedAttIds = [];
   S.editingEntryId = eid;
   const e = eid ? S.entries.find(x=>x.id===eid) : null;
   $('entry-modal-title').textContent = e ? 'Edit Medical Report' : 'Add Medical Report';
   $('em-id').value       = e?.id||'';
-  $('em-date').value     = e?.date || new Date().toISOString().split('T')[0];
+  $('em-date').value     = e?.date || todayISO();
   $('em-name').value     = e?.name||'';
   $('em-doctor').value   = e?.doctor||'';
   $('em-hospital').value = e?.hospital||'';
@@ -2321,7 +2506,7 @@ function openEntryModal(eid=null) {
 
   // Person dropdown
   const defaultPid = e?.person_id || (S.globalPid !== 'all' ? S.globalPid : '');
-  $('em-person').innerHTML = S.people.map(p=>`<option value="${p.id}"${defaultPid===p.id?' selected':''}>${escapeAttr(p.name)}</option>`).join('');
+  $('em-person').innerHTML = personOptions(defaultPid, !e);
 
   // Attachments
   $('em-attachments').innerHTML='';
@@ -2343,15 +2528,21 @@ function renumberAttachmentRows() {
   });
 }
 
+function removeAttachmentRow(row) {
+  if(row.dataset.attachmentId) S.removedAttIds.push(row.dataset.attachmentId);
+  row.remove(); renumberAttachmentRows();
+}
+
 function addAttachmentRow(att=null) {
   const id = 'att_'+genId().slice(0,8);
   const existingLinks = parseFileLinks(att?.file_drive_link || att?.file_path || '');
   const div = document.createElement('div');
   div.className='repeat-row'; div.id=id;
   div.dataset.attachmentId = att?.id || '';
+  div.dataset.clientId = genId();
   setAttachmentExistingFileLinks(div, existingLinks);
   div.innerHTML=`
-    <button type="button" class="remove-row-btn" onclick="this.closest('.repeat-row').remove();renumberAttachmentRows();"><i class="bi bi-x-lg"></i></button>
+    <button type="button" class="remove-row-btn" aria-label="Remove attachment" onclick="removeAttachmentRow(this.closest('.repeat-row'))"><i class="bi bi-x-lg"></i></button>
     <div class="att-row-title" style="font-size:0.75rem;font-weight:700;color:var(--brand);margin-bottom:8px;">Attachment</div>
     <div class="form-group">
       <label class="form-label">Attachment Name</label>
@@ -2386,7 +2577,7 @@ function addAttachmentRow(att=null) {
   const finput = div.querySelector('.att-file');
   const caminput = div.querySelector('.att-camera');
   div.filesArray = [];
-  zone.addEventListener('click',()=>triggerUploadChoice(id));
+  zone.addEventListener('click',e=>{ if(e.target.type!=='file') triggerUploadChoice(id); });
   finput.addEventListener('change',()=> { handleFileSelection(id, finput.files); finput.value = ''; });
   caminput.addEventListener('change',()=> { handleFileSelection(id, caminput.files); caminput.value = ''; });
   $('em-attachments').appendChild(div);
@@ -2442,7 +2633,7 @@ function renderFileList(files, container) {
   container.innerHTML='';
   Array.from(files).forEach(f=>{
     const d = document.createElement('div'); d.className='file-item';
-    d.innerHTML=`<i class="bi bi-file-earmark"></i><span class="file-item-name">${f.name}</span><span style="font-size:0.7rem;color:var(--muted);">${(f.size/1024).toFixed(0)}KB</span>`;
+    d.innerHTML=`<i class="bi bi-file-earmark"></i><span class="file-item-name">${escapeAttr(f.name)}</span><span style="font-size:0.7rem;color:var(--muted);">${(f.size/1024).toFixed(0)}KB</span>`;
     container.appendChild(d);
   });
 }
@@ -2454,7 +2645,7 @@ async function saveEntry() {
   if(!name||!pid||!date){ toast('Name, person and date are required','warn'); return; }
 
   const fd = new FormData();
-  fd.append('id', $('em-id').value || genId());
+  fd.append('id', $('em-id').value||S.draftId);
   fd.append('person_id', pid);
   fd.append('name', name);
   fd.append('doctor', $('em-doctor').value);
@@ -2466,7 +2657,7 @@ async function saveEntry() {
   try {
     // Collect attachment rows
     const attRows = $('em-attachments').querySelectorAll('.repeat-row');
-    const atts = [];
+    const atts = [], removed = [...S.removedAttIds];
     for (let i = 0; i < attRows.length; i++) {
       const row = attRows[i];
       const rawName = row.querySelector('.att-name')?.value?.trim() || '';
@@ -2477,7 +2668,7 @@ async function saveEntry() {
       const rowFiles = row.filesArray || [];
 
       const hasContent = Boolean(rawName || val || dt || desc || existingLinks.length || rowFiles.length);
-      if (!hasContent) continue;
+      if (!hasContent) { if (row.dataset.attachmentId) removed.push(row.dataset.attachmentId); continue; }
 
       let attName = rawName;
       if (!attName) {
@@ -2502,6 +2693,7 @@ async function saveEntry() {
 
       atts.push({
         id: row.dataset.attachmentId || '',
+        client_id: row.dataset.clientId,
         name: attName,
         value: val,
         datetime: dt,
@@ -2511,6 +2703,7 @@ async function saveEntry() {
       });
     }
     fd.append('attachments', JSON.stringify(atts));
+    fd.append('removed_attachment_ids', JSON.stringify(removed));
 
     overlay(true,'Saving report...',70);
     const eid = $('em-id').value;
@@ -2542,31 +2735,34 @@ async function openEntryDetail(eid) {
     overlay(false);
     const e    = data.entry;
     const atts = data.attachments||[];
+    // Editing opens from this cache, so keep it as fresh as what is on screen
+    S.entries = S.entries.map(x=>x.id===eid?e:x);
+    S.attachments = S.attachments.filter(a=>a.entry_id!==eid).concat(atts);
     const meds = data.medicines||[];
     const linked = e.linked_entry_id ? S.entries.find(x=>x.id===e.linked_entry_id) : null;
 
     $('detail-modal-content').innerHTML=`
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;">
         <div>
-          <div style="font-family:'Lora',serif;font-size:1.1rem;font-weight:600;">${e.name}</div>
-          <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">${getPerson(e.person_id).name||'—'} · ${fmtDate(e.date)}</div>
+          <div style="font-family:'Lora',serif;font-size:1.1rem;font-weight:600;">${escapeAttr(e.name)}</div>
+          <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">${escapeAttr(getPerson(e.person_id).name||'—')} · ${fmtDate(e.date)}</div>
         </div>
-        <button class="btn-xs primary" onclick="closeModal('detail-modal');openEntryModal('${e.id}')">Edit</button>
+        <button class="btn-xs primary write-only" onclick="closeModal('detail-modal');openEntryModal('${e.id}')">Edit</button>
       </div>
 
       <div class="detail-section">
         <div class="detail-section-title">Details</div>
         ${[['Doctor',e.doctor],['Hospital',e.hospital],['Next Visit',e.next_visit_date?fmtDate(e.next_visit_date):''],['Linked Entry',linked?.name]].filter(([,v])=>v).map(([l,v])=>`<div class="detail-row"><span class="detail-label">${l}</span><span class="detail-val">${escapeAttr(v)}</span></div>`).join('')}
-        ${e.description?`<div style="margin-top:10px;font-size:0.82rem;line-height:1.6;white-space:pre-wrap;">${e.description}</div>`:''}
+        ${e.description?`<div style="margin-top:10px;font-size:0.82rem;line-height:1.6;white-space:pre-wrap;">${escapeAttr(e.description)}</div>`:''}
       </div>
 
       ${atts.length?`<div class="detail-section">
         <div class="detail-section-title">Attachments (${atts.length})</div>
         ${atts.map(a=>`<div class="card-base" style="margin-bottom:8px;">
-          <div style="font-weight:600;font-size:0.85rem;">${a.name}</div>
-          ${a.value?`<div style="font-size:0.9rem;font-weight:600;color:var(--brand);margin-top:2px;">${a.value}</div>`:''}
+          <div style="font-weight:600;font-size:0.85rem;">${escapeAttr(a.name)}</div>
+          ${a.value?`<div style="font-size:0.9rem;font-weight:600;color:var(--brand);margin-top:2px;">${escapeAttr(a.value)}</div>`:''}
           ${a.datetime?`<div style="font-size:0.72rem;color:var(--muted);">${new Date(a.datetime).toLocaleString('en-IN')}</div>`:''}
-          ${a.description?`<div style="font-size:0.78rem;color:var(--muted);margin-top:3px;">${a.description}</div>`:''}
+          ${a.description?`<div style="font-size:0.78rem;color:var(--muted);margin-top:3px;">${escapeAttr(a.description)}</div>`:''}
           ${parseFileLinks(a.file_drive_link).map((link,i,arr)=>`<a href="${getProxyUrl(link, fileDownloadName(a.name, i, arr.length))}" target="_blank" style="font-size:0.75rem;color:var(--accent);margin-top:6px;margin-right:8px;display:inline-block;"><i class="bi bi-cloud me-1"></i>File ${i+1}</a>`).join('')}
         </div>`).join('')}
       </div>`:''}
@@ -2575,11 +2771,11 @@ async function openEntryDetail(eid) {
         <div class="detail-section-title">Medicines (${meds.length})</div>
         ${meds.map(m=>`<div class="card-base" style="margin-bottom:8px;">
           <div style="display:flex;justify-content:space-between;">
-            <div style="font-weight:600;font-size:0.85rem;">${m.medicine_name} <span style="font-weight:400;color:var(--muted);">${m.dosage||''}</span></div>
-            <span class="badge-cat ${m.ongoing==='TRUE'?'badge-ongoing':'badge-stopped'}">${m.ongoing==='TRUE'?'Ongoing':'Stopped'}</span>
+            <div style="font-weight:600;font-size:0.85rem;">${escapeAttr(m.medicine_name)} <span style="font-weight:400;color:var(--muted);">${escapeAttr(m.dosage||'')}</span></div>
+            ${medBadge(m)}
           </div>
-          ${m.purpose?`<div style="font-size:0.75rem;color:var(--brand-mid);margin-top:2px;">${m.purpose}</div>`:''}
-          <div style="font-size:0.72rem;color:var(--muted);margin-top:2px;">${m.when_to_take||''} · From ${fmtDate(m.from_date)}</div>
+          ${m.purpose?`<div style="font-size:0.75rem;color:var(--brand-mid);margin-top:2px;">${escapeAttr(m.purpose)}</div>`:''}
+          <div style="font-size:0.72rem;color:var(--muted);margin-top:2px;">${escapeAttr(whenLabel(m))} · From ${fmtDate(m.from_date)}</div>
         </div>`).join('')}
       </div>`:''}`;
 
@@ -2591,7 +2787,27 @@ async function openEntryDetail(eid) {
 // ════════════════════════════════════════════════════════
 // MEDICINE MODAL (standalone)
 // ════════════════════════════════════════════════════════
+function openMedicineDetail(mid) {
+  const m = S.medicines.find(x=>x.id===mid); if(!m) return;
+  const report = m.entry_id ? S.entries.find(e=>e.id===m.entry_id) : null;
+  $('detail-modal-content').innerHTML=`
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;">
+      <div>
+        <div style="font-family:'Lora',serif;font-size:1.1rem;font-weight:600;">${escapeAttr(m.medicine_name)}</div>
+        <div style="font-size:0.75rem;color:var(--muted);margin:2px 0 6px;">${escapeAttr(getPerson(m.person_id).name||'—')}</div>${medBadge(m)}
+      </div>
+      <button class="btn-xs primary write-only" onclick="closeModal('detail-modal');openMedicineModal('${m.id}')">Edit</button>
+    </div>
+    <div class="detail-section">
+      ${[['Dosage',m.dosage],['When',whenLabel(m)],['Purpose',m.purpose],['From',m.from_date?fmtDate(m.from_date):''],['Until',m.until_date?fmtDate(m.until_date):''],['Linked Report',report?.name],['Notes',m.notes]].filter(([,v])=>v).map(([l,v])=>`<div class="detail-row"><span class="detail-label">${l}</span><span class="detail-val" style="white-space:pre-wrap;">${escapeAttr(v)}</span></div>`).join('')}
+    </div>`;
+  $('detail-modal-footer').innerHTML=`<button class="btn-secondary-brand" onclick="closeModal('detail-modal')">Close</button>`;
+  openModal('detail-modal');
+}
+
 function openMedicineModal(mid=null) {
+  if(!mid && needsPerson()) return;
+  S.draftId = genId();
   S.editingMedId = mid;
   const m = mid ? S.medicines.find(x=>x.id===mid) : null;
   $('med-modal-title').textContent = m ? 'Edit Medicine' : 'Add Medicine';
@@ -2603,9 +2819,11 @@ function openMedicineModal(mid=null) {
   $('mm-until').value   = m?.until_date||'';
   $('mm-notes').value   = m?.notes||'';
   $('mm-ongoing').checked = m?.ongoing==='TRUE';
+  $('mm-ongoing').onchange = () => { $('mm-until').disabled = $('mm-ongoing').checked; };
+  $('mm-ongoing').onchange();
 
-  const defaultMedPid = m?.person_id || (S.globalPid !== 'all' ? S.globalPid : (S.people[0]?.id || ''));
-  $('mm-person').innerHTML = S.people.map(p=>`<option value="${p.id}"${defaultMedPid===p.id?' selected':''}>${escapeAttr(p.name)}</option>`).join('');
+  const defaultMedPid = m?.person_id || (S.globalPid !== 'all' ? S.globalPid : '');
+  $('mm-person').innerHTML = personOptions(defaultMedPid, !m);
   const populateMedEntries = (pid, selectedEid='') => {
     const filtered = pid ? S.entries.filter(e=>e.person_id===pid) : S.entries;
     $('mm-entry').innerHTML = '<option value="">None</option>'+filtered.map(e=>`<option value="${e.id}"${selectedEid===e.id?' selected':''}>${escapeAttr(e.name)} (${fmtDate(e.date)})</option>`).join('');
@@ -2628,11 +2846,13 @@ async function saveMedicine() {
   const name = $('mm-name').value.trim();
   const pid  = $('mm-person').value;
   if(!name||!pid){ toast('Name and person required','warn'); return; }
+  const until = $('mm-ongoing').checked ? '' : $('mm-until').value;
+  if(until && $('mm-from').value && until < $('mm-from').value){ toast('Until date is before the from date','warn'); return; }
   const when = Array.from($('mm-when').querySelectorAll('.chip.selected')).map(c=>c.dataset.val).join(',');
   const payload = {
     person_id:pid, medicine_name:name, purpose:$('mm-purpose').value,
     dosage:$('mm-dosage').value, when_to_take:when,
-    from_date:$('mm-from').value, until_date:$('mm-until').value,
+    from_date:$('mm-from').value, until_date:until,
     ongoing:$('mm-ongoing').checked?'TRUE':'FALSE',
     entry_id:$('mm-entry').value, notes:$('mm-notes').value
   };
@@ -2640,7 +2860,7 @@ async function saveMedicine() {
   try {
     const mid = $('mm-id').value;
     if(mid) await api('/api/medicines/'+mid,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-    else await api('/api/medicines',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:genId(),...payload})});
+    else await api('/api/medicines',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:S.draftId,...payload})});
     await loadAll(); renderAll();
     closeModal('medicine-modal'); overlay(false); toast(mid?'Medicine updated':'Medicine added');
   } catch(e){ overlay(false); toast(e.message,'err'); }
@@ -2661,6 +2881,8 @@ async function deleteMedicine() {
 // INSURANCE MODAL
 // ════════════════════════════════════════════════════════
 function openInsuranceModal(iid=null) {
+  if(!iid && needsPerson()) return;
+  S.draftId = genId();
   S.editingInsId = iid;
   const ins = iid ? S.insurance.find(x=>x.id===iid) : null;
   $('ins-modal-title').textContent = ins ? 'Edit Insurance' : 'Add Insurance Policy';
@@ -2681,13 +2903,14 @@ function openInsuranceModal(iid=null) {
 
   // People multi-select
   const covered = (ins?.persons_covered||'').split(',').map(x=>x.trim());
-  $('im-persons').innerHTML = S.people.map(p=>`<div class="people-chip ${covered.includes(p.id)?'selected':''}" data-pid="${p.id}">${p.name.split(' ')[0]}</div>`).join('');
+  const removed = covered.filter(id=>id && !getPerson(id).id).map(id=>({id,name:'Removed person'}));
+  $('im-persons').innerHTML = [...S.people,...removed].map(p=>`<div class="people-chip ${covered.includes(p.id)?'selected':''}" data-pid="${p.id}">${escapeAttr(shortName(p))}</div>`).join('');
   $('im-persons').querySelectorAll('.people-chip').forEach(c=>c.addEventListener('click',()=>c.classList.toggle('selected')));
 
   openModal('insurance-modal');
 }
 
-$('im-upload-zone').addEventListener('click',()=>triggerUploadChoice('im'));
+$('im-upload-zone').addEventListener('click',e=>{ if(e.target.type!=='file') triggerUploadChoice('im'); });
 $('im-files').addEventListener('change',e=>{ handleFileSelection('im', e.target.files); e.target.value = ''; });
 $('im-camera').addEventListener('change',e=>{ handleFileSelection('im', e.target.files); e.target.value = ''; });
 
@@ -2697,7 +2920,7 @@ async function saveInsurance() {
   if(!provider||!persons){ toast('Provider and persons covered required','warn'); return; }
 
   const fd = new FormData();
-  fd.append('id', $('im-id').value||genId());
+  fd.append('id', $('im-id').value||S.draftId);
   fd.append('persons_covered', persons);
   fd.append('provider', provider);
   fd.append('type', $('im-type').value);
@@ -2728,22 +2951,22 @@ async function saveInsurance() {
 
 function openInsuranceDetail(iid) {
   const ins = S.insurance.find(x=>x.id===iid); if(!ins) return;
-  const persons = (ins.persons_covered||'').split(',').map(id=>getPerson(id.trim()).name||id).filter(Boolean).join(', ');
+  const persons = coveredNames(ins);
   const days = daysUntil(ins.premium_due_date);
   const dueLabel = ins.premium_due_date ? (days<0?'Overdue!':days===0?'Due today!':days<=7?`Due in ${days} days`:fmtDate(ins.premium_due_date)) : '—';
 
   $('detail-modal-content').innerHTML=`
     <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;">
       <div>
-        <div style="font-family:'Lora',serif;font-size:1.1rem;font-weight:600;">${ins.policy_name||ins.provider}</div>
-        <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">${ins.provider} · ${ins.type}</div>
+        <div style="font-family:'Lora',serif;font-size:1.1rem;font-weight:600;">${escapeAttr(ins.policy_name||ins.provider)}</div>
+        <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">${escapeAttr(ins.provider)} · ${escapeAttr(ins.type)}</div>
       </div>
-      <button class="btn-xs primary" onclick="closeModal('detail-modal');openInsuranceModal('${ins.id}')">Edit</button>
+      <button class="btn-xs primary write-only" onclick="closeModal('detail-modal');openInsuranceModal('${ins.id}')">Edit</button>
     </div>
     <div class="detail-section">
       ${[['Persons Covered',persons],['Policy No.',ins.policy_number],['Sum Insured',ins.sum_insured?fmtMoney(ins.sum_insured):''],['Premium',ins.premium_amount?fmtMoney(ins.premium_amount)+' / '+ins.premium_frequency:''],['Next Due',ins.premium_due_date?dueLabel:''],['Renewal',ins.renewal_date?fmtDate(ins.renewal_date):'']].filter(([,v])=>v).map(([l,v])=>`<div class="detail-row"><span class="detail-label">${l}</span><span class="detail-val">${escapeAttr(v)}</span></div>`).join('')}
     </div>
-    ${ins.notes?`<div class="detail-section"><div class="detail-section-title">Notes</div><div style="font-size:0.82rem;">${ins.notes}</div></div>`:''}
+    ${ins.notes?`<div class="detail-section"><div class="detail-section-title">Notes</div><div style="font-size:0.82rem;">${escapeAttr(ins.notes)}</div></div>`:''}
     ${ins.file_drive_links?(ins.file_drive_links.split(',').filter(Boolean).map((l,i,arr)=>`<a href="${getProxyUrl(l, fileDownloadName(ins.policy_name||ins.provider||'insurance', i, arr.length))}" target="_blank" style="display:inline-block;margin-right:8px;font-size:0.78rem;color:var(--accent);"><i class="bi bi-cloud me-1"></i>Document ${i+1}</a>`).join('')):''}`;
   $('detail-modal-footer').innerHTML=`<button class="btn-secondary-brand" onclick="closeModal('detail-modal')">Close</button>`;
   openModal('detail-modal');
@@ -2793,6 +3016,7 @@ function populateVaultTypeOptions(category, selectedName='') {
 }
 
 function openVaultModal(vid=null) {
+  S.draftId = genId();
   S.editingVaultId = vid;
   const d = vid ? S.vault.find(x=>x.id===vid) : null;
   $('vault-modal-title').textContent = d ? 'Edit Document' : 'Add Document';
@@ -2806,7 +3030,7 @@ function openVaultModal(vid=null) {
       const foundCat = Object.keys(VAULT_TYPE_PRESETS).find(cat =>
         VAULT_TYPE_PRESETS[cat].some(t => t.toLowerCase() === (d.name || '').toLowerCase())
       );
-      initialCat = foundCat || 'Other';
+      initialCat = foundCat || normalizeVaultCat(d.category);
     } else {
       initialCat = 'Other';
     }
@@ -2827,11 +3051,11 @@ function openVaultModal(vid=null) {
   setExistingFileLinks('vm', parseFileLinks(d?.file_drive_links));
 
   const defaultPid = d ? (d.person_id || '') : (S.globalPid !== 'all' ? S.globalPid : '');
-  $('vm-person').innerHTML = '<option value="">Family / All</option>'+S.people.map(p=>`<option value="${p.id}"${defaultPid===p.id?' selected':''}>${escapeAttr(p.name)}</option>`).join('');
+  $('vm-person').innerHTML = '<option value="">Family / All</option>'+(defaultPid&&!getPerson(defaultPid).id?`<option value="${escapeAttr(defaultPid)}" selected>Removed person</option>`:'')+S.people.map(p=>`<option value="${p.id}"${defaultPid===p.id?' selected':''}>${escapeAttr(p.name)}</option>`).join('');
   openModal('vault-modal');
 }
 
-$('vm-upload-zone').addEventListener('click',()=>triggerUploadChoice('vm'));
+$('vm-upload-zone').addEventListener('click',e=>{ if(e.target.type!=='file') triggerUploadChoice('vm'); });
 $('vm-files').addEventListener('change',e=>{ handleFileSelection('vm', e.target.files); e.target.value = ''; });
 $('vm-camera').addEventListener('change',e=>{ handleFileSelection('vm', e.target.files); e.target.value = ''; });
 $('vm-category').addEventListener('change', e => {
@@ -2846,7 +3070,7 @@ async function saveVaultDoc() {
   if(!name){ toast('Document name required','warn'); return; }
   const category = $('vm-category').value || 'Identity';
   const fd = new FormData();
-  fd.append('id', $('vm-id').value||genId());
+  fd.append('id', $('vm-id').value||S.draftId);
   fd.append('category', category);
   fd.append('person_id', $('vm-person').value);
   fd.append('name', name);
@@ -2892,7 +3116,7 @@ function openVaultDetail(vid) {
         <div style="font-family:'Lora',serif;font-size:1.1rem;font-weight:600;">${escapeAttr(d.name)}${expiryBadge}</div>
         <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">${escapeAttr(cat)} · ${escapeAttr(person)}</div>
       </div>
-      <button class="btn-xs primary" onclick="closeModal('detail-modal');openVaultModal('${d.id}')">Edit</button>
+      <button class="btn-xs primary write-only" onclick="closeModal('detail-modal');openVaultModal('${d.id}')">Edit</button>
     </div>
     ${rows.length?`<div class="detail-section">
       ${rows.map(([l,v])=>`<div class="detail-row"><span class="detail-label">${l}</span><span class="detail-val">${escapeAttr(v)}</span></div>`).join('')}
@@ -2921,14 +3145,16 @@ async function deleteVaultDoc() {
 function renderWarrantyPage() {
   const el = $('warranty-list');
   if(!el) return;
-  let list = [...S.warranty];
+  // Active first (ending soonest on top), then undated, then expired
+  const rank = d => { const n = daysUntil(d.warranty_till); return n<0 ? 1e6-n : n; };
+  const list = [...S.warranty].sort((a,b)=>rank(a)-rank(b));
   
   if(!list.length){ el.innerHTML='<div class="empty-state"><i class="bi bi-shield-check"></i><p>No warranty cards yet</p></div>'; return; }
   
   el.innerHTML = list.map(d=>`
-    <div class="card-base doc-card" onclick="openWarrantyDetail('${d.id}')">
+    <div class="card-base card-tap" onclick="openWarrantyDetail('${d.id}')">
       <div style="flex:1;">
-        <div style="font-weight:600;font-size:0.95rem;">${d.product}</div>
+        <div style="font-weight:600;font-size:0.95rem;">${escapeAttr(d.product)}${expiryBadge(d.warranty_till)}</div>
         <div style="font-size:0.75rem;color:var(--muted);margin-top:4px;">
           Purchased: ${fmtDate(d.purchase_date)} &nbsp;•&nbsp; Warranty Till: ${fmtDate(d.warranty_till)}
         </div>
@@ -2937,11 +3163,12 @@ function renderWarrantyPage() {
   `).join('');
 }
 
-$('wm-upload-zone').addEventListener('click',()=>triggerUploadChoice('wm'));
+$('wm-upload-zone').addEventListener('click',e=>{ if(e.target.type!=='file') triggerUploadChoice('wm'); });
 $('wm-files').addEventListener('change',e=>{ handleFileSelection('wm', e.target.files); e.target.value = ''; });
 $('wm-camera').addEventListener('change',e=>{ handleFileSelection('wm', e.target.files); e.target.value = ''; });
 
 function openWarrantyModal(wid=null) {
+  S.draftId = genId();
   S.editingWarrantyId = wid;
   const d = wid ? S.warranty.find(x=>x.id===wid) : null;
   $('wm-id').value = d?.id||'';
@@ -2959,7 +3186,7 @@ async function saveWarranty() {
   const product = $('wm-product').value.trim();
   if(!product){ toast('Product name required','warn'); return; }
   const fd = new FormData();
-  const id = $('wm-id').value || genId();
+  const id = $('wm-id').value||S.draftId;
   fd.append('id', id);
   fd.append('product', product);
   fd.append('purchase_date', $('wm-purchase-date').value);
@@ -2985,14 +3212,14 @@ function openWarrantyDetail(wid) {
   $('detail-modal-content').innerHTML=`
     <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;">
       <div>
-        <div style="font-family:'Lora',serif;font-size:1.1rem;font-weight:600;">${d.product}</div>
+        <div style="font-family:'Lora',serif;font-size:1.1rem;font-weight:600;">${escapeAttr(d.product)}</div>
       </div>
-      <button class="btn-xs primary" onclick="closeModal('detail-modal');openWarrantyModal('${d.id}')">Edit</button>
+      <button class="btn-xs primary write-only" onclick="closeModal('detail-modal');openWarrantyModal('${d.id}')">Edit</button>
     </div>
     <div class="detail-section">
       ${[['Purchase Date',d.purchase_date?fmtDate(d.purchase_date):''],['Warranty Till',d.warranty_till?fmtDate(d.warranty_till):'']].filter(([,v])=>v).map(([l,v])=>`<div class="detail-row"><span class="detail-label">${l}</span><span class="detail-val">${escapeAttr(v)}</span></div>`).join('')}
     </div>
-    ${d.notes?`<div class="detail-section"><div class="detail-section-title">Notes</div><div style="font-size:0.82rem;">${d.notes}</div></div>`:''}
+    ${d.notes?`<div class="detail-section"><div class="detail-section-title">Notes</div><div style="font-size:0.82rem;">${escapeAttr(d.notes)}</div></div>`:''}
     ${d.file_drive_links?(d.file_drive_links.split(',').filter(Boolean).map((l,i,arr)=>`<a href="${getProxyUrl(l, fileDownloadName(d.product||'warranty', i, arr.length))}" target="_blank" style="display:inline-block;margin-right:8px;margin-bottom:4px;font-size:0.78rem;color:var(--accent);"><i class="bi bi-cloud me-1"></i>Invoice ${i+1}</a>`).join('')):''}`;
   $('detail-modal-footer').innerHTML=`<button class="btn-secondary-brand" onclick="closeModal('detail-modal')">Close</button>`;
   openModal('detail-modal');

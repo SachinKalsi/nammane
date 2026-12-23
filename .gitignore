@@ -4,6 +4,7 @@
 # Google API Credentials and Tokens
 credentials.json
 token.json
+.file_token_key
 nammane-documents-*.json
 
 # Virtual Environment

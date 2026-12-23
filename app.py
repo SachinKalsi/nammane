@@ -1,17 +1,28 @@
 import os
-import json
-import uuid
+import secrets
 from functools import wraps
-from flask import Flask, request, jsonify, session, send_from_directory, render_template
+from flask import Flask, request, jsonify, render_template
+from itsdangerous import BadSignature, URLSafeTimedSerializer
+from werkzeug.exceptions import HTTPException
 from werkzeug.utils import secure_filename
 from dotenv import load_dotenv
 
 load_dotenv()
 
 app = Flask(__name__)
-READ_PIN = os.environ.get('READ_PIN', '1111')
-WRITE_PIN = os.environ.get('WRITE_PIN', '2222')
-from services.google_svc import DataService
+READ_PIN = os.environ.get('READ_PIN', '').strip()
+WRITE_PIN = os.environ.get('WRITE_PIN', '').strip()
+if not READ_PIN or not WRITE_PIN:
+    # Never fall back to PINs that are published in this repo
+    raise RuntimeError('READ_PIN and WRITE_PIN must be set (see .env.example)')
+
+# Only set this when a reverse proxy (nginx, Caddy...) sits in front of the app.
+# Without it every visitor shares the proxy's IP, and so shares one PIN lockout.
+if os.environ.get('TRUST_PROXY') == '1':
+    from werkzeug.middleware.proxy_fix import ProxyFix
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
+
+from services.google_svc import DataService, RecordNotFound
 
 data_service = DataService()
 
@@ -46,15 +57,55 @@ def format_time_remaining(seconds):
         return f"{minutes}m"
     return f"{int(seconds)}s"
 
-def record_failed_attempt(ip):
-    record = FAILED_ATTEMPTS.get(ip, {'count': 0, 'lockout_until': None})
-    record['count'] += 1
-    if record['count'] >= MAX_FAILED_ATTEMPTS:
+def record_failed_attempt(ip, pin):
+    # Count distinct guesses. Resending one stale PIN (an open tab after a PIN
+    # change loads 7 lists at once) reveals nothing new and must not lock anyone out.
+    record = FAILED_ATTEMPTS.get(ip, {'guesses': set(), 'lockout_until': None})
+    record['guesses'].add(str(pin)[:32])
+    if len(record['guesses']) >= MAX_FAILED_ATTEMPTS:
         record['lockout_until'] = time.time() + LOCKOUT_TIME
     FAILED_ATTEMPTS[ip] = record
 
 def reset_failed_attempts(ip):
     FAILED_ATTEMPTS.pop(ip, None)
+
+# ---------------------------------------------------------
+# FILE LINK TOKENS
+# ---------------------------------------------------------
+# File links open in a new tab, so they cannot send the PIN header. They carry a
+# signed, expiring token instead of the PIN itself, which would otherwise end up
+# in browser history, server logs and any link a user shares.
+FILE_TOKEN_MAX_AGE = 86400  # 24 hours
+FILE_KEY_PATH = os.path.join(app.root_path, '.file_token_key')
+
+def _load_file_key():
+    # Kept on disk so that all gunicorn workers share it and restarts keep it
+    try:
+        fd = os.open(FILE_KEY_PATH, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, 'w') as fh:
+            fh.write(secrets.token_hex(32))
+    except FileExistsError:
+        pass
+    for _ in range(20):
+        with open(FILE_KEY_PATH) as fh:
+            key = fh.read().strip()
+        if key:
+            return key
+        time.sleep(0.05)  # another worker is still writing it
+    raise RuntimeError(f'{FILE_KEY_PATH} is empty; delete it and restart')
+
+FILE_KEY = _load_file_key()
+
+def _file_signer():
+    # Changing either PIN revokes every link handed out before
+    return URLSafeTimedSerializer(f'{FILE_KEY}:{READ_PIN}:{WRITE_PIN}', salt='nammane-file')
+
+def valid_file_token(token):
+    try:
+        _file_signer().loads(token or '', max_age=FILE_TOKEN_MAX_AGE)
+        return True
+    except BadSignature:
+        return False
 
 def login_required(f):
     @wraps(f)
@@ -65,8 +116,10 @@ def login_required(f):
             return jsonify({'error': f'Too many failed attempts. Please try again after {format_time_remaining(remaining)}.'}), 429
 
         pin = request.headers.get('X-Access-Pin')
-        if not pin or pin not in [READ_PIN, WRITE_PIN]:
-            record_failed_attempt(ip)
+        if not pin:
+            return jsonify({'error': 'Unauthorized'}), 401
+        if pin not in [READ_PIN, WRITE_PIN]:
+            record_failed_attempt(ip, pin)
             return jsonify({'error': 'Unauthorized'}), 401
             
         reset_failed_attempts(ip)
@@ -88,27 +141,20 @@ def login():
     pin = str(data.get('pin') or '')
     if pin == str(WRITE_PIN):
         reset_failed_attempts(ip)
-        return jsonify({'success': True, 'role': 'write'})
+        return jsonify({'success': True, 'role': 'write', 'file_token': _file_signer().dumps('file')})
     elif pin == str(READ_PIN):
         reset_failed_attempts(ip)
-        return jsonify({'success': True, 'role': 'read'})
-        
-    record_failed_attempt(ip)
+        return jsonify({'success': True, 'role': 'read', 'file_token': _file_signer().dumps('file')})
+
+    if pin:
+        record_failed_attempt(ip, pin)
     return jsonify({'error': 'Invalid PIN'}), 401
 
 @app.route('/api/drive/proxy', methods=['GET'])
 def proxy_drive_file():
-    ip = get_client_ip()
-    remaining = get_lockout_time_remaining(ip)
-    if remaining > 0:
-        return f"Too many failed attempts. Please try again after {format_time_remaining(remaining)}.", 429
+    if not valid_file_token(request.args.get('token')):
+        return "This link has expired. Reopen the file from Nammane.", 401
 
-    pin = request.args.get('pin')
-    if not pin or pin not in [READ_PIN, WRITE_PIN]:
-        record_failed_attempt(ip)
-        return "Unauthorized: Invalid PIN", 401
-        
-    reset_failed_attempts(ip)
     link = request.args.get('link')
     if not link:
         return "Missing link", 400
@@ -142,10 +188,31 @@ def proxy_drive_file():
     from urllib.parse import quote
     from flask import Response
     resp = Response(file_bytes, mimetype=mime_type)
+    # Only render known-safe types on our own origin; anything else (HTML, SVG...)
+    # could run script and read the saved PIN.
+    disposition = 'inline' if mime_type in mime_ext else 'attachment'
+    resp.headers['X-Content-Type-Options'] = 'nosniff'
+    resp.headers['Referrer-Policy'] = 'no-referrer'
+    resp.headers['Cache-Control'] = 'private, max-age=3600'
     resp.headers['Content-Disposition'] = (
-        f"inline; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(safe_name)}"
+        f"{disposition}; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(safe_name)}"
     )
     return resp
+
+# ---------------------------------------------------------
+# ERRORS
+# ---------------------------------------------------------
+
+@app.errorhandler(RecordNotFound)
+def handle_missing_record(_e):
+    return jsonify({'error': 'This record no longer exists. It may have been deleted on another device.'}), 404
+
+@app.errorhandler(Exception)
+def handle_unexpected(e):
+    if isinstance(e, HTTPException):
+        return e
+    app.logger.exception('Request failed: %s %s', request.method, request.path)
+    return jsonify({'error': 'Something went wrong while talking to Google Sheets/Drive. Please try again.'}), 502
 
 # ---------------------------------------------------------
 # UI ROUTES
@@ -195,9 +262,10 @@ def get_entries():
 @login_required
 def create_entry():
     data = request.get_json(silent=True) or request.form.to_dict()
+    # Upload first: if Drive fails, no half-saved report is left behind
+    links = data_service.upload_entry_files(data, request)
     data_service.create_record('Health_Entries', data)
-    
-    data_service.process_entry_attachments(data.get('id'), request)
+    data_service.process_entry_attachments(data.get('id'), request, links)
     return jsonify({'success': True, 'id': data.get('id')})
 
 @app.route('/api/entries/<entry_id>', methods=['PUT', 'DELETE'])
@@ -205,13 +273,15 @@ def create_entry():
 def modify_entry(entry_id):
     if request.method == 'PUT':
         data = request.get_json(silent=True) or request.form.to_dict()
+        links = data_service.upload_entry_files(data, request)
         data_service.update_record('Health_Entries', entry_id, data)
-        # Note: robust editing of attachments would involve deleting old ones or merging. For this mock we just append.
-        data_service.process_entry_attachments(entry_id, request)
+        data_service.process_entry_attachments(entry_id, request, links)
         return jsonify({'success': True})
     elif request.method == 'DELETE':
         data_service.delete_record('Health_Entries', entry_id)
-        # Assuming cascading deletes ideally, simple mock ignores it for now
+        for att in data_service.get_records('Health_Attachments'):
+            if att.get('entry_id') == entry_id:
+                data_service.delete_record('Health_Attachments', att['id'])
         return jsonify({'success': True})
 
 @app.route('/api/entries/<entry_id>/full', methods=['GET'])
@@ -385,4 +455,6 @@ def modify_warranty(warranty_id):
         return jsonify({'success': True})
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5001, debug=True)
+    # The Werkzeug debugger can execute code, so never expose it by default
+    debug = os.environ.get('FLASK_DEBUG') == '1'
+    app.run(host='127.0.0.1' if debug else '0.0.0.0', port=5001, debug=debug)

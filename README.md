@@ -13,7 +13,7 @@ Designed to be hosted entirely for **free** on the Oracle Cloud Free Tier, it us
 - **Documents Vault (WIP)**: Securely store Identity cards (PAN, Aadhaar, Passports), Property documents, and vehicle RCs.
 - **Smart Photo Uploads**: Photos are compressed in the browser before upload. Two or more images (including ones added later on edit) are auto-merged into a single multi-page PDF. Existing PDFs are left as separate files.
 - **Zero Cost & Private**: Hosted on free-tier infrastructure. Data lives privately in your Google Drive and Google Sheets.
-- **PIN-Protected & Secure**: 4-digit PIN authentication with secure, 30-day server-side sessions and built-in rate limiting (12-hour lockout after 5 failed attempts) to prevent brute-force attacks.
+- **PIN-Protected & Secure**: 4-digit PIN authentication (separate read-only and read/write PINs) with built-in rate limiting (12-hour lockout after 5 different wrong PINs) to prevent brute-force attacks.
 - **Mobile-Responsive**: Clean, simple Bootstrap 5 frontend accessible from any device.
 
 ## 🛠 Tech Stack
@@ -73,6 +73,12 @@ DRIVE_ROOT_FOLDER_ID=your_google_drive_folder_id
    ```bash
    flask run
    ```
+
+### Tests
+The tests run against an in-memory fake of Google Sheets and Drive, so they need no credentials:
+```bash
+python -m unittest tests.test_app
+```
 
 ## 📖 Developer Documentation
 
