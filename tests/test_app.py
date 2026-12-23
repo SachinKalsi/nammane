@@ -117,6 +117,44 @@ class Saving(Base):
                 self.assertEqual(self.rows(f'/api/{path}')[0]['file_drive_links'], '')
 
 
+class Measurements(Base):
+    BP = {'id': 'b1', 'person_id': 'p1', 'metric': 'Blood Pressure', 'measured_at': '2026-12-01T08:30',
+          'value': '128', 'value2': '84', 'unit': 'mmHg'}
+
+    def post(self, **changes):
+        return self.c.post('/api/measurements', headers=WRITE, json={**self.BP, **changes})
+
+    def test_missing_tab_is_created_on_an_existing_install(self):
+        del self.sheets.tabs['Health_Measurements']
+        self.assertEqual(self.rows('/api/measurements'), [])
+        self.assertEqual(self.post().status_code, 200)
+        self.assertEqual(self.rows('/api/measurements')[0]['value2'], '84')
+
+    def test_existing_tab_headers_are_never_rewritten(self):
+        self.sheets.tabs['Health_Measurements'] = [['id', 'value', 'metric', 'extra'], ['z', '5', 'Weight', 'keep']]
+        self.rows('/api/measurements')
+        self.assertEqual(self.sheets.tabs['Health_Measurements'][0], ['id', 'value', 'metric', 'extra'])
+
+    def test_edit_and_delete(self):
+        self.post()
+        r = self.c.put('/api/measurements/b1', headers=WRITE, json={**self.BP, 'value': '119.5'})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.rows('/api/measurements')[0]['value'], '119.5')
+        self.c.delete('/api/measurements/b1', headers=WRITE)
+        self.assertEqual(self.rows('/api/measurements'), [])
+
+    def test_bad_readings_are_rejected(self):
+        for bad in ({'value': 'abc'}, {'value': ''}, {'value': 'nan'}, {'value2': 'x'}, {'person_id': ''},
+                    {'metric': ' '}, {'measured_at': ''}, {'measured_at': '01/12/2026'}):
+            with self.subTest(bad):
+                self.assertEqual(self.post(**bad).status_code, 400)
+        self.assertEqual(self.rows('/api/measurements'), [])
+
+    def test_read_only_pin_can_view_but_not_add(self):
+        self.assertEqual(self.c.get('/api/measurements', headers=READ).status_code, 200)
+        self.assertEqual(self.c.post('/api/measurements', headers=READ, json=self.BP).status_code, 403)
+
+
 class Auth(Base):
     def login(self, pin):
         return self.c.post('/api/login', json={'pin': pin})
@@ -152,7 +190,10 @@ class Auth(Base):
         self.assertNotIn('1357', token)
         ok = self.c.get('/api/drive/proxy', query_string={'link': link, 'token': token, 'name': 'PAN'})
         self.assertEqual((ok.status_code, ok.data), (200, b'%PDF'))
+        self.assertTrue(ok.headers['Content-Disposition'].startswith('inline'))
         self.assertIn('PAN.pdf', ok.headers['Content-Disposition'])
+        saved = self.c.get('/api/drive/proxy', query_string={'link': link, 'token': token, 'name': 'PAN', 'download': '1'})
+        self.assertTrue(saved.headers['Content-Disposition'].startswith('attachment'))
         self.assertEqual(self.c.get('/api/drive/proxy', query_string={'link': link, 'token': 'bad'}).status_code, 401)
         self.assertEqual(self.c.get('/api/drive/proxy', query_string={'link': link, 'pin': '1357'}).status_code, 401)
         with mock.patch.object(self.mod, 'WRITE_PIN', '7777'):

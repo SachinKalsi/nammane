@@ -1,5 +1,7 @@
 import os
+import math
 import secrets
+from datetime import datetime
 from functools import wraps
 from flask import Flask, request, jsonify, render_template
 from itsdangerous import BadSignature, URLSafeTimedSerializer
@@ -22,6 +24,7 @@ if os.environ.get('TRUST_PROXY') == '1':
     from werkzeug.middleware.proxy_fix import ProxyFix
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
+from init_gsheets import TABLES
 from services.google_svc import DataService, RecordNotFound
 
 data_service = DataService()
@@ -190,7 +193,8 @@ def proxy_drive_file():
     resp = Response(file_bytes, mimetype=mime_type)
     # Only render known-safe types on our own origin; anything else (HTML, SVG...)
     # could run script and read the saved PIN.
-    disposition = 'inline' if mime_type in mime_ext else 'attachment'
+    wants_download = request.args.get('download') == '1'
+    disposition = 'inline' if mime_type in mime_ext and not wants_download else 'attachment'
     resp.headers['X-Content-Type-Options'] = 'nosniff'
     resp.headers['Referrer-Policy'] = 'no-referrer'
     resp.headers['Cache-Control'] = 'private, max-age=3600'
@@ -336,6 +340,56 @@ def modify_medicine(medicine_id):
     elif request.method == 'DELETE':
         data_service.delete_record('Health_Medicines', medicine_id)
         return jsonify({'success': True})
+
+# ---------------------------------------------------------
+# API ROUTES: MEASUREMENTS (blood pressure, glucose, weight...)
+# ---------------------------------------------------------
+
+def measurement_error(data):
+    for field in ('person_id', 'metric'):
+        if not str(data.get(field) or '').strip():
+            return f'{field} is required'
+    try:
+        datetime.strptime(str(data.get('measured_at') or ''), '%Y-%m-%dT%H:%M')
+    except ValueError:
+        return 'Date and time are required'
+    for field in ('value', 'value2'):
+        raw = data.get(field)
+        if field == 'value2' and raw in (None, ''):
+            continue
+        try:
+            if not math.isfinite(float(raw)):
+                raise ValueError
+        except (TypeError, ValueError):
+            return 'The reading must be a number'
+    return None
+
+@app.route('/api/measurements', methods=['GET', 'POST'])
+@login_required
+def measurements():
+    data_service.ensure_table('Health_Measurements', TABLES['Health_Measurements'])
+    if request.method == 'GET':
+        return jsonify(data_service.get_records('Health_Measurements'))
+    data = request.get_json(silent=True) or {}
+    error = measurement_error(data)
+    if error:
+        return jsonify({'error': error}), 400
+    data_service.create_record('Health_Measurements', data)
+    return jsonify({'success': True, 'id': data.get('id')})
+
+@app.route('/api/measurements/<measurement_id>', methods=['PUT', 'DELETE'])
+@login_required
+def modify_measurement(measurement_id):
+    data_service.ensure_table('Health_Measurements', TABLES['Health_Measurements'])
+    if request.method == 'DELETE':
+        data_service.delete_record('Health_Measurements', measurement_id)
+        return jsonify({'success': True})
+    data = request.get_json(silent=True) or {}
+    error = measurement_error(data)
+    if error:
+        return jsonify({'error': error}), 400
+    data_service.update_record('Health_Measurements', measurement_id, data)
+    return jsonify({'success': True})
 
 # ---------------------------------------------------------
 # API ROUTES: INSURANCE

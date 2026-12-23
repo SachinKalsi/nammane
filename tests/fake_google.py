@@ -31,10 +31,12 @@ class FakeSheets:
     def values(self):
         return self
 
-    def get(self, spreadsheetId=None, range=None):
+    def get(self, spreadsheetId=None, range=None, fields=None):
         def run():
             if self.fail_reads:
                 raise RuntimeError('sheets unavailable')
+            if range is None:
+                return {'sheets': [{'properties': {'title': t}} for t in self.tabs]}
             tab, cells = range.split('!')
             rows = [list(r) for r in self.tabs[tab]]
             if cells == '1:1':
@@ -45,6 +47,9 @@ class FakeSheets:
                     r.pop()
             return {'values': rows} if rows else {}
         return _Call(run)
+
+    def batchUpdate(self, spreadsheetId=None, body=None):
+        return _Call(lambda: [self.tabs.setdefault(r['addSheet']['properties']['title'], []) for r in body['requests']])
 
     def append(self, spreadsheetId=None, range=None, body=None, **_kw):
         tab = range.split('!')[0]

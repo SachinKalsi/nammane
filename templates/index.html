@@ -526,6 +526,37 @@ body:has(.modal-overlay.show) { overflow: hidden; }
 #login-screen.unlocking .pin-card { visibility: hidden; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+/* ── File actions ──────────────────────────────────────────────────────── */
+.file-actions-group { margin-top: 8px; }
+.file-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 0; border-top: 1px solid var(--border); }
+.file-actions-name { flex: 1 1 80px; font-size: 0.8rem; font-weight: 500; }
+.file-actions .btn-xs, .file-actions-group > .btn-xs { padding: 7px 10px; text-decoration: none; }
+
+/* ── Vitals ────────────────────────────────────────────────────────────── */
+.vital-card {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 12px 14px; margin-bottom: 8px; color: var(--text); cursor: pointer;
+}
+.vital-card:hover { border-color: var(--brand); }
+.vital-card > i:first-child { color: var(--accent); font-size: 1.2rem; }
+.vital-value { font-weight: 600; font-size: 1.05rem; text-align: right; white-space: nowrap; }
+.vital-value small { font-weight: 400; font-size: 0.7rem; color: var(--muted); }
+.vital-context { display: block; }
+.reading-input { font-size: 1.3rem; font-weight: 600; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.76rem; margin-bottom: 4px; }
+.chart-legend i { display: inline-block; width: 16px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.chart-box { position: relative; margin-bottom: 12px; touch-action: pan-y; }
+.chart-box svg { display: block; }
+.chart-tip {
+  position: absolute; top: 0; pointer-events: none; background: #fff; border: 1px solid var(--border);
+  border-radius: 8px; padding: 6px 10px; font-size: 0.76rem; box-shadow: 0 4px 14px rgba(0,0,0,0.12); white-space: nowrap;
+}
+.chart-tip i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.chart-tip small { color: var(--muted); }
+#readings-modal .btn-primary-brand:disabled, #readings-modal .btn-secondary-brand:disabled { opacity: 0.5; }
+@media (max-width: 400px) { .nav-btn { font-size: 0.58rem; padding-left: 1px; padding-right: 1px; } }
+
 /* ── Desktop layout ──────────────────────────────────────────────────── */
 @media (min-width: 768px) {
   .bottom-nav {
@@ -693,6 +724,18 @@ body:has(.modal-overlay.show) { overflow: hidden; }
     </div>
   </div>
 
+  <!-- ── PAGE: VITALS ──────────────────────────────────── -->
+  <div class="page" id="page-vitals">
+    <div class="page-subhd">
+      <h2>Vitals</h2>
+      <button class="btn-secondary-brand write-only" onclick="openReadingModal()">
+        <i class="bi bi-plus-lg me-1"></i>Add
+      </button>
+    </div>
+    <div class="filter-strip global-person-filter"></div>
+    <div id="vitals-list"></div>
+  </div>
+
   <!-- ── PAGE: MEDICINES ───────────────────────────────── -->
   <div class="page" id="page-medicines">
     <div class="page-subhd">
@@ -758,6 +801,9 @@ body:has(.modal-overlay.show) { overflow: hidden; }
     </button>
     <button class="nav-btn" id="nav-reports" onclick="showPage('page-reports')">
       <i class="bi bi-file-medical-fill"></i>Reports
+    </button>
+    <button class="nav-btn" id="nav-vitals" onclick="showPage('page-vitals')">
+      <i class="bi bi-heart-pulse"></i>Vitals
     </button>
     <button class="nav-btn" id="nav-medicines" onclick="showPage('page-medicines')">
       <i class="bi bi-capsule-pill"></i>Medicines
@@ -1163,6 +1209,84 @@ body:has(.modal-overlay.show) { overflow: hidden; }
   </div>
 </div>
 
+<!-- Readings (graph + table) -->
+<div class="modal-overlay" id="readings-modal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div id="readings-content"></div>
+    <div class="modal-footer-btns">
+      <button class="btn-secondary-brand" onclick="closeModal('readings-modal')">Close</button>
+      <button class="btn-secondary-brand" id="rv-download" onclick="exportReadings(false)"><i class="bi bi-download me-1"></i>PDF</button>
+      <button class="btn-primary-brand" id="rv-share" onclick="exportReadings(true)"><i class="bi bi-share me-1"></i>Share</button>
+    </div>
+  </div>
+</div>
+
+<!-- Reading Modal (add/edit) -->
+<div class="modal-overlay" id="reading-modal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="reading-modal-title">Add Reading</div>
+    <input type="hidden" id="rm-id">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div class="form-group">
+        <label class="form-label" for="rm-person">Person *</label>
+        <select class="form-select" id="rm-person"></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rm-metric">Measuring *</label>
+        <select class="form-select" id="rm-metric"></select>
+      </div>
+    </div>
+    <div id="rm-custom" style="display:none;grid-template-columns:2fr 1fr;gap:10px;">
+      <div class="form-group">
+        <label class="form-label" for="rm-name">Name *</label>
+        <input type="text" class="form-control" id="rm-name" placeholder="e.g. Cholesterol, Waist">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rm-unit">Unit</label>
+        <input type="text" class="form-control" id="rm-unit" placeholder="mg/dL, cm">
+      </div>
+    </div>
+    <div class="form-group" id="rm-context-group">
+      <label class="form-label">Taken *</label>
+      <div class="chip-group" id="rm-context"></div>
+    </div>
+    <div style="display:flex;gap:10px;">
+      <div class="form-group" style="flex:1;">
+        <label class="form-label" for="rm-value" id="rm-value-label" style="text-transform:none;">Reading *</label>
+        <input type="number" step="any" inputmode="decimal" class="form-control reading-input" id="rm-value">
+      </div>
+      <div class="form-group" style="flex:1;" id="rm-value2-group">
+        <label class="form-label" for="rm-value2" id="rm-value2-label" style="text-transform:none;"></label>
+        <input type="number" step="any" inputmode="decimal" class="form-control reading-input" id="rm-value2">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="rm-when">Date &amp; Time *</label>
+      <input type="datetime-local" class="form-control" id="rm-when">
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="rm-notes">Notes</label>
+      <input type="text" class="form-control" id="rm-notes" placeholder="Optional, e.g. after a walk">
+    </div>
+    <div class="modal-footer-btns">
+      <button class="btn-danger" id="rm-del-btn" style="display:none;" onclick="deleteReading()">Delete</button>
+      <button class="btn-secondary-brand" onclick="closeModal('reading-modal')">Cancel</button>
+      <button class="btn-primary-brand" onclick="saveReading()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Share Ready Modal -->
+<div class="modal-overlay" id="share-ready-modal" style="z-index: 560;">
+  <div class="modal-sheet" style="border-radius:22px;max-width:360px;margin:auto;text-align:center;padding:24px;">
+    <p style="font-weight:600;margin-bottom:16px;">Your file is ready</p>
+    <button class="btn-primary-brand" id="share-ready-btn"><i class="bi bi-share me-1"></i>Share now</button>
+    <button class="btn-secondary-brand" style="width:100%;margin-top:10px;" onclick="closeModal('share-ready-modal')">Cancel</button>
+  </div>
+</div>
+
 <!-- Upload Choice Modal -->
 <div class="modal-overlay" id="upload-choice-modal" style="z-index: 550;">
   <div class="modal-sheet" style="border-radius: 22px; max-width: 90%; width: 400px; padding: 24px; text-align: center; margin: auto;">
@@ -1233,6 +1357,7 @@ let S = {
   vault:     [],
   warranty:  [],
   attachments: [],
+  readings: [],
   loadedAt: 0, tokenAt: 0, fileToken: null,
   draftId: null, removedAttIds: [],
   // filter states
@@ -1886,9 +2011,9 @@ async function checkAuth() {
 function doLogout(message='') {
   S.currentPin = null; S.role = null; S.fileToken = null;
   // Locking must clear the records too, not just cover them up
-  Object.assign(S, {people:[],entries:[],medicines:[],insurance:[],vault:[],warranty:[],attachments:[],globalPid:'all',loadedAt:0});
+  Object.assign(S, {people:[],entries:[],medicines:[],insurance:[],vault:[],warranty:[],attachments:[],readings:[],globalPid:'all',loadedAt:0});
   document.querySelectorAll('.modal-overlay.show').forEach(m=>m.classList.remove('show'));
-  $('detail-modal-content').innerHTML = $('person-detail-content').innerHTML = $('search-input').value = '';
+  $('detail-modal-content').innerHTML = $('readings-content').innerHTML = $('person-detail-content').innerHTML = $('search-input').value = '';
   overlay(false); renderAll();
   localStorage.removeItem('nammane_pin');
   document.body.classList.remove('role-read');
@@ -1977,12 +2102,12 @@ async function api(path, opts={}) {
 
 async function loadAll() {
   try {
-    const [people,entries,medicines,insurance,vault,attachments,warranty] = await Promise.all([
+    const [people,entries,medicines,insurance,vault,attachments,warranty,readings] = await Promise.all([
       api('/api/people'), api('/api/entries'), api('/api/medicines'),
-      api('/api/insurance'), api('/api/vault'), api('/api/attachments'), api('/api/warranty')
+      api('/api/insurance'), api('/api/vault'), api('/api/attachments'), api('/api/warranty'), api('/api/measurements')
     ]);
     S.people=people; S.entries=entries; S.medicines=medicines;
-    S.insurance=insurance; S.vault=vault; S.attachments=attachments||[]; S.warranty=warranty||[];
+    S.insurance=insurance; S.vault=vault; S.attachments=attachments||[]; S.warranty=warranty||[]; S.readings=readings||[];
     if(S.globalPid!=='all' && !getPerson(S.globalPid).id) S.globalPid='all';
     S.loadedAt = Date.now();
     $('load-error').style.display='none';
@@ -2005,6 +2130,7 @@ function renderAll() {
   renderMedicinesPage();
   renderVaultPage();
   renderWarrantyPage();
+  renderVitalsPage();
   renderHomeMeds();
   renderHomeVault();
   rebuildPersonFilters();
@@ -2020,13 +2146,13 @@ function showPage(id, push=true) {
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
   $(id).classList.add('active');
-  const map = {'page-home':'nav-home','page-insurance':'nav-insurance','page-reports':'nav-reports','page-medicines':'nav-medicines','page-vault':'nav-vault','page-warranty':'nav-warranty'};
+  const map = {'page-home':'nav-home','page-insurance':'nav-insurance','page-reports':'nav-reports','page-medicines':'nav-medicines','page-vault':'nav-vault','page-warranty':'nav-warranty','page-vitals':'nav-vitals'};
   if(map[id]) $(map[id]).classList.add('active');
   if(id==='page-search') $('search-input').focus();
 }
 // Browser / phone back button moves between pages instead of leaving the app
 window.addEventListener('popstate', () => {
-  ['detail-modal','person-detail-modal'].forEach(closeModal);
+  ['detail-modal','person-detail-modal','readings-modal'].forEach(closeModal);
   showPage('page-' + location.hash.slice(1), false);
 });
 
@@ -2335,6 +2461,361 @@ function renderMedicinesPage() {
 function loadMoreMeds() { S.medLimit+=10; renderMedicinesPage(); }
 
 // ════════════════════════════════════════════════════════
+// FILES — VIEW / DOWNLOAD / SHARE
+// ════════════════════════════════════════════════════════
+function fileLinksHtml(links, baseName, label='File') {
+  if(!links.length) return '';
+  return `<div class="file-actions-group">${links.map((l,i)=>{
+    const name = fileDownloadName(baseName, i, links.length), url = getProxyUrl(l, name);
+    return `<div class="file-actions" data-link="${escapeAttr(l)}" data-name="${escapeAttr(name)}">
+      <span class="file-actions-name"><i class="bi bi-file-earmark-text"></i> ${label}${links.length>1?' '+(i+1):''}</span>
+      <a class="btn-xs" href="${escapeAttr(url)}" target="_blank" rel="noopener">View</a>
+      <a class="btn-xs" href="${escapeAttr(url+'&download=1')}" download><i class="bi bi-download"></i> Download</a>
+      <button type="button" class="btn-xs" data-share="one"><i class="bi bi-share"></i> Share</button>
+    </div>`; }).join('')}
+    ${links.length>1?'<button type="button" class="btn-xs" data-share="all"><i class="bi bi-share"></i> Share all files</button>':''}
+  </div>`;
+}
+
+document.addEventListener('click', async e => {
+  const btn = e.target.closest('[data-share]'); if(!btn) return;
+  const rows = btn.dataset.share==='all' ? [...btn.closest('.file-actions-group').querySelectorAll('.file-actions')] : [btn.closest('.file-actions')];
+  overlay(true,'Preparing to share...',40);
+  try {
+    const files = await Promise.all(rows.map(async r => {
+      const f = await fetchDriveFileAsFile(r.dataset.link);
+      if(!f) throw new Error('Could not load the file. Please try again.');
+      return new File([f], safeFileName(r.dataset.name)+'.'+f.name.split('.').pop(), {type:f.type});
+    }));
+    overlay(false);
+    await shareFiles(files);
+  } catch(err) { overlay(false); toast(err.message,'err'); }
+});
+
+const safeFileName = n => String(n||'').replace(/[<>:"/\\|?*\u0000-\u001f]/g,'').trim() || 'document';
+
+function saveFile(file) {
+  const a = document.createElement('a'), url = window.URL.createObjectURL(file);
+  a.href = url; a.download = file.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>window.URL.revokeObjectURL(url), 60000);
+}
+
+// Opens the phone's share sheet (WhatsApp, Mail...). Browsers only offer it on https and mostly on phones.
+async function shareFiles(files) {
+  if(!(navigator.canShare && navigator.canShare({files}))) {
+    files.forEach(saveFile);
+    toast('Sharing is not available in this browser, so it was downloaded instead','warn');
+    return;
+  }
+  try { await navigator.share({files}); }
+  catch(err) {
+    if(err.name==='AbortError') return; // user closed the share sheet
+    if(err.name!=='NotAllowedError') { files.forEach(saveFile); toast('Could not open sharing, so it was downloaded instead','warn'); return; }
+    // The browser wants a fresh tap because preparing the file took a while
+    $('share-ready-btn').onclick = () => { closeModal('share-ready-modal'); shareFiles(files); };
+    openModal('share-ready-modal');
+  }
+}
+
+// ════════════════════════════════════════════════════════
+// VITALS — readings log
+// ════════════════════════════════════════════════════════
+const SERIES_COLORS = ['#257de0','#f47230','#00b894'];
+// range: anything outside is probably a typing mistake, so ask before saving
+const METRICS = {
+  'Blood Pressure': {unit:'mmHg', icon:'bi-heart-pulse', parts:['Systolic (upper)','Diastolic (lower)'], series:['Systolic','Diastolic'], range:[40,260]},
+  'Blood Glucose':  {unit:'mg/dL', icon:'bi-droplet', contexts:['Fasting','Before food','After food'], range:[30,600]},
+  'HbA1c':          {unit:'%', icon:'bi-droplet-half', range:[3,20]},
+  'Weight':         {unit:'kg', icon:'bi-speedometer2', range:[1,250]},
+  'Height':         {unit:'cm', icon:'bi-rulers', range:[30,230]},
+  'Pulse':          {unit:'bpm', icon:'bi-activity', range:[30,220]},
+  'Temperature':    {unit:'°F', icon:'bi-thermometer-half', range:[90,110]},
+  'Oxygen (SpO2)':  {unit:'%', icon:'bi-lungs', range:[70,100]},
+};
+const metricInfo = name => METRICS[name] || {unit:(S.readings.find(r=>r.metric===name)||{}).unit||'', icon:'bi-graph-up', custom:true};
+const readingTime = r => ts(/T/.test(r.measured_at) ? r.measured_at : r.measured_at+'T00:00');
+const readingValue = r => r.value2 ? `${r.value}/${r.value2}` : r.value;
+const fmtWhen = r => { const d = new Date(readingTime(r)); return d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})+', '+d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'}); };
+const readingsFor = (pid,metric) => S.readings.filter(r=>r.person_id===pid&&r.metric===metric).sort((a,b)=>readingTime(a)-readingTime(b));
+
+function readingGroups(filter=()=>true) {
+  const groups = new Map();
+  S.readings.filter(filter).forEach(r=>{ const k=r.person_id+'|'+r.metric; if(!groups.has(k)) groups.set(k,{pid:r.person_id,metric:r.metric}); });
+  return [...groups.values()].map(g=>{ const rows=readingsFor(g.pid,g.metric); return {...g,count:rows.length,last:rows[rows.length-1]}; })
+    .sort((a,b)=>readingTime(b.last)-readingTime(a.last));
+}
+function readingCardHtml(g, showPerson=true) {
+  const info = metricInfo(g.metric);
+  return `<button type="button" class="vital-card" data-readings data-pid="${escapeAttr(g.pid)}" data-metric="${escapeAttr(g.metric)}">
+    <i class="bi ${info.icon}"></i>
+    <span class="attn-text"><strong>${escapeAttr(g.metric)}</strong><small>${showPerson?escapeAttr(getPerson(g.pid).name||'Removed person')+' · ':''}${escapeAttr(fmtWhen(g.last))}</small></span>
+    <span class="vital-value">${escapeAttr(readingValue(g.last))} <small>${escapeAttr(info.unit)}</small>${g.last.context?`<small class="vital-context">${escapeAttr(g.last.context)}</small>`:''}</span>
+    <i class="bi bi-chevron-right" style="color:var(--muted);font-size:0.8rem;"></i>
+  </button>`;
+}
+function renderVitalsPage() {
+  const groups = readingGroups(r=>S.globalPid==='all'||r.person_id===S.globalPid);
+  $('vitals-list').innerHTML = groups.length ? groups.map(g=>readingCardHtml(g)).join('')
+    : '<div class="empty-state"><i class="bi bi-heart-pulse"></i><p>No readings yet. Add blood pressure, glucose, weight or anything else you measure.</p></div>';
+  if($('readings-modal').classList.contains('show')) renderReadings();
+}
+document.addEventListener('click', e => {
+  const card = e.target.closest('[data-readings]');
+  if(card) openReadings(card.dataset.pid, card.dataset.metric);
+});
+
+// ── Graph + table for one person and metric
+const RV = {pid:null, metric:null, days:0, all:false};
+const RANGES = [[30,'1 month'],[90,'3 months'],[365,'1 year'],[0,'All']];
+
+function openReadings(pid, metric) {
+  Object.assign(RV,{pid,metric,all:false});
+  const rows = readingsFor(pid,metric);
+  // Smallest range that still shows a trend
+  RV.days = (RANGES.find(([d])=>d && rows.filter(r=>readingTime(r)>=Date.now()-d*864e5).length>=5) || [0])[0];
+  openModal('readings-modal');
+  renderReadings();
+}
+const readingsInRange = () => readingsFor(RV.pid,RV.metric).filter(r=>!RV.days||readingTime(r)>=Date.now()-RV.days*864e5);
+
+function readingSeries(rows, info) {
+  const num = v => parseFloat(v);
+  const make = (name,color,list,key) => ({name,color,points:list.map(r=>({t:readingTime(r),v:num(r[key]),label:r[key]})).filter(p=>!isNaN(p.v))});
+  let out;
+  if(info.series) out = info.series.map((n,i)=>make(n,SERIES_COLORS[i],rows,i?'value2':'value'));
+  else if(info.contexts) out = [...info.contexts.map((c,i)=>make(c,SERIES_COLORS[i],rows.filter(r=>r.context===c),'value')),
+                               make('Not specified','#6b7566',rows.filter(r=>!info.contexts.includes(r.context)),'value')];
+  else out = [make(RV.metric,SERIES_COLORS[0],rows,'value')];
+  return out.filter(s=>s.points.length);
+}
+function niceTicks(lo, hi) {
+  if(lo===hi) { const pad = Math.abs(lo)*0.05||1; lo-=pad; hi+=pad; }
+  const raw = (hi-lo)/4, mag = 10**Math.floor(Math.log10(raw));
+  const step = [1,2,2.5,5,10].map(m=>m*mag).find(s=>s>=raw);
+  const out = []; for(let i=Math.floor(lo/step); i<=Math.ceil(hi/step); i++) out.push(+(i*step).toFixed(6));
+  return out;
+}
+// Returns SVG with literal colours, because the same drawing goes into the shared PDF
+function chartGeometry(series, w, h) {
+  const pts = series.flatMap(s=>s.points), m = {l:44,r:44,t:20,b:28};
+  const yt = niceTicks(Math.min(...pts.map(p=>p.v)), Math.max(...pts.map(p=>p.v)));
+  let t0 = Math.min(...pts.map(p=>p.t)), t1 = Math.max(...pts.map(p=>p.t));
+  if(t0===t1) { t0-=864e5; t1+=864e5; }
+  const x = t => m.l+(t-t0)/(t1-t0)*(w-m.l-m.r);
+  const y = v => h-m.b-(v-yt[0])/(yt[yt.length-1]-yt[0])*(h-m.t-m.b);
+  return {w,h,m,yt,t0,t1,x,y};
+}
+function chartSvg(series, g) {
+  const {w,h,m,yt,t0,t1,x,y} = g, days = (t1-t0)/864e5;
+  const fmt = days<2 ? {hour:'numeric',minute:'2-digit'} : days<=300 ? {day:'numeric',month:'short'} : {month:'short',year:'numeric'};
+  const n = w<420?3:5; let last='', axis='';
+  for(let i=0;i<n;i++) {
+    const t=t0+(t1-t0)*i/(n-1), d=new Date(t), label=days<2?d.toLocaleTimeString('en-IN',fmt):d.toLocaleDateString('en-IN',fmt);
+    if(label!==last) axis+=`<text x="${x(t)}" y="${h-8}" text-anchor="${i===0?'start':i===n-1?'end':'middle'}">${label}</text>`;
+    last=label;
+  }
+  const grid = yt.map(v=>`<line x1="${m.l}" x2="${w-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="#e4e0d8"/><text x="${m.l-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`).join('');
+  const dots = Math.max(...series.map(s=>s.points.length))<=60, placed=[];
+  const marks = series.map(s=>{
+    const P=s.points.map(p=>[x(p.t),y(p.v)]), end=P[P.length-1], lastPt=s.points[s.points.length-1];
+    let ly=end[1]+4; while(placed.some(q=>Math.abs(q[0]-end[0])<44&&Math.abs(q[1]-ly)<13)) ly+=13;
+    placed.push([end[0],ly]);
+    return `<polyline points="${P.map(p=>p.join()).join(' ')}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`
+      + (dots?P:[end]).map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${s.color}" stroke="#fff" stroke-width="2"/>`).join('')
+      + `<text x="${end[0]+9}" y="${ly}" text-anchor="start" style="font-weight:600;fill:#1c1c1e;font-size:12px">${escapeAttr(lastPt.label)}</text>`;
+  }).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" font-family="DM Sans, Helvetica, Arial, sans-serif" font-size="11" fill="#6b7566">${grid}${axis}<line class="cross" y1="${m.t}" y2="${h-m.b}" stroke="#6b7566" stroke-width="1" visibility="hidden"/>${marks}</svg>`;
+}
+
+function renderReadings() {
+  const {pid,metric} = RV, info = metricInfo(metric), all = readingsFor(pid,metric), rows = readingsInRange();
+  if(!all.length) { closeModal('readings-modal'); return; }
+  const series = readingSeries(rows,info), desc = [...rows].reverse(), shown = RV.all?desc:desc.slice(0,10);
+  const canEdit = S.role==='write';
+  $('readings-content').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px;">
+      <div>
+        <div style="font-family:'Lora',serif;font-size:1.1rem;font-weight:600;">${escapeAttr(metric)}</div>
+        <div style="font-size:0.75rem;color:var(--muted);">${escapeAttr(getPerson(pid).name||'Removed person')}${info.unit?' · '+escapeAttr(info.unit):''}</div>
+      </div>
+      <button class="btn-xs primary write-only" id="rv-add"><i class="bi bi-plus-lg"></i> Add reading</button>
+    </div>
+    <div class="filter-strip">${RANGES.map(([d,l])=>`<button class="fpill ${RV.days===d?'active':''}" data-days="${d}">${l}</button>`).join('')}</div>
+    ${rows.length?`
+      ${series.length>1?`<div class="chart-legend">${series.map(s=>`<span><i style="background:${s.color}"></i>${escapeAttr(s.name)}</span>`).join('')}</div>`:''}
+      <div class="chart-box" id="rv-chart" tabindex="0" role="img" aria-label="${escapeAttr(`${metric} over time, ${rows.length} readings. Latest ${readingValue(rows[rows.length-1])} ${info.unit}. All values are in the table below.`)}"></div>
+      <div class="table-wrap"><table class="entry-table">
+        <thead><tr><th>When</th><th>Reading</th><th>Notes</th></tr></thead>
+        <tbody>${shown.map(r=>`<tr ${canEdit?`data-rid="${escapeAttr(r.id)}"`:'style="cursor:default;"'}>
+          <td>${escapeAttr(fmtWhen(r))}</td>
+          <td style="white-space:nowrap;"><strong>${escapeAttr(readingValue(r))}</strong> ${escapeAttr(info.unit)}${r.context?`<div style="font-size:0.7rem;color:var(--muted);">${escapeAttr(r.context)}</div>`:''}</td>
+          <td style="color:var(--muted);overflow-wrap:anywhere;">${escapeAttr(r.notes)}</td></tr>`).join('')}</tbody>
+      </table>${desc.length>shown.length?`<button type="button" class="attn-more" id="rv-more">Show all ${desc.length} readings</button>`:''}</div>
+      ${canEdit?'<p style="font-size:0.72rem;color:var(--muted);margin:6px 0 0;">Tap a reading to edit it.</p>':''}`
+    :'<div class="empty-state"><i class="bi bi-calendar-x"></i><p>No readings in this period</p></div>'}`;
+  $('rv-share').disabled = $('rv-download').disabled = !rows.length;
+  $('rv-add').onclick = () => openReadingModal(null,{person_id:pid,metric});
+  $('readings-content').querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{ RV.days=+b.dataset.days; RV.all=false; renderReadings(); });
+  $('readings-content').querySelectorAll('[data-rid]').forEach(tr=>tr.onclick=()=>openReadingModal(tr.dataset.rid));
+  if($('rv-more')) $('rv-more').onclick = () => { RV.all=true; renderReadings(); };
+  if(rows.length) drawChart($('rv-chart'), series, info);
+}
+
+function drawChart(box, series, info) {
+  const g = chartGeometry(series, Math.max(260, box.clientWidth), 230);
+  box.innerHTML = chartSvg(series,g)+'<div class="chart-tip" hidden></div>';
+  const tip = box.querySelector('.chart-tip'), cross = box.querySelector('.cross');
+  const times = [...new Set(series.flatMap(s=>s.points.map(p=>p.t)))].sort((a,b)=>a-b);
+  let at = times.length-1;
+  const show = i => {
+    at = i; const t = times[i], px = g.x(t);
+    cross.setAttribute('x1',px); cross.setAttribute('x2',px); cross.setAttribute('visibility','visible');
+    tip.replaceChildren();
+    series.forEach(s=>s.points.filter(p=>p.t===t).forEach(p=>{
+      const row = document.createElement('div'), key = document.createElement('i'), val = document.createElement('strong');
+      key.style.background = s.color; val.textContent = `${p.label} ${info.unit}`;
+      row.append(key, val, series.length>1?' '+s.name:''); tip.append(row);
+    }));
+    const when = document.createElement('small'); when.textContent = fmtWhen({measured_at:new Date(t).toISOString()}); tip.append(when);
+    tip.hidden = false;
+    tip.style.left = (px < g.w/2 ? Math.min(px+14, g.w-tip.offsetWidth) : Math.max(px-14-tip.offsetWidth, 0))+'px';
+  };
+  const hide = () => { tip.hidden = true; cross.setAttribute('visibility','hidden'); };
+  const near = e => { const px = e.clientX-box.getBoundingClientRect().left; show(times.reduce((b,t,i)=>Math.abs(g.x(t)-px)<Math.abs(g.x(times[b])-px)?i:b,0)); };
+  box.onpointermove = near; box.onpointerdown = near;
+  box.onpointerleave = e => { if(e.pointerType==='mouse') hide(); };
+  box.onblur = hide;
+  box.onkeydown = e => { if(e.key==='ArrowLeft'||e.key==='ArrowRight') { e.preventDefault(); show(tip.hidden?at:Math.min(Math.max(at+(e.key==='ArrowLeft'?-1:1),0),times.length-1)); } };
+}
+window.addEventListener('resize', () => { if($('readings-modal').classList.contains('show') && !$('reading-modal').classList.contains('show')) renderReadings(); });
+
+// ── Add / edit a reading
+function openReadingModal(rid=null, preset={}) {
+  if(!rid && needsPerson()) return;
+  S.draftId = genId();
+  const r = rid ? S.readings.find(x=>x.id===rid) : null;
+  const pid = r?.person_id || preset.person_id || (S.globalPid!=='all'?S.globalPid:'');
+  const metric = r?.metric || preset.metric || 'Blood Pressure';
+  const custom = [...new Set(S.readings.map(x=>x.metric))].filter(m=>!METRICS[m]);
+  $('reading-modal-title').textContent = r ? 'Edit Reading' : 'Add Reading';
+  $('rm-id').value = r?.id||'';
+  $('rm-person').innerHTML = personOptions(pid, !r);
+  $('rm-metric').innerHTML = [...Object.keys(METRICS),...custom].map(m=>`<option value="${escapeAttr(m)}">${escapeAttr(m)}</option>`).join('')+'<option value="__new">Something else…</option>';
+  $('rm-metric').value = metric;
+  $('rm-when').value = r ? r.measured_at.slice(0,16) : nowLocal();
+  $('rm-name').value = $('rm-unit').value = '';
+  $('rm-notes').value = r?.notes||'';
+  $('rm-del-btn').style.display = r ? '' : 'none';
+  syncReadingForm(r?.context);
+  $('rm-value').value = r?.value||''; $('rm-value2').value = r?.value2||'';
+  openModal('reading-modal');
+}
+const nowLocal = () => { const n=new Date(); return `${todayISO()}T${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`; };
+
+function syncReadingForm(context='') {
+  const isNew = $('rm-metric').value==='__new', info = isNew ? {} : metricInfo($('rm-metric').value);
+  $('rm-custom').style.display = isNew ? 'grid' : 'none';
+  $('rm-value2-group').style.display = info.parts ? '' : 'none';
+  $('rm-value-label').textContent = (info.parts?info.parts[0]:'Reading') + (info.unit?` (${info.unit})`:'') + ' *';
+  $('rm-value2-label').textContent = info.parts ? `${info.parts[1]} (${info.unit}) *` : '';
+  $('rm-value').value = $('rm-value2').value = '';
+  $('rm-context-group').style.display = info.contexts ? '' : 'none';
+  $('rm-context').innerHTML = (info.contexts||[]).map(c=>`<button type="button" class="chip ${c===context?'selected':''}" data-val="${c}">${c}</button>`).join('');
+}
+$('rm-metric').addEventListener('change', () => syncReadingForm());
+$('rm-context').addEventListener('click', e => {
+  const chip = e.target.closest('.chip'); if(!chip) return;
+  $('rm-context').querySelectorAll('.chip').forEach(c=>c.classList.toggle('selected',c===chip));
+});
+
+async function saveReading() {
+  let metric = $('rm-metric').value, unit;
+  if(metric==='__new') {
+    const typed = $('rm-name').value.trim();
+    if(!typed){ toast('What are you measuring?','warn'); return; }
+    // "weight" and "Weight" must land on the same graph
+    metric = [...Object.keys(METRICS),...S.readings.map(r=>r.metric)].find(m=>m.toLowerCase()===typed.toLowerCase()) || typed;
+    const known = METRICS[metric] || S.readings.some(r=>r.metric===metric);
+    if(known && (METRICS[metric]||{}).parts) { $('rm-metric').value=metric; syncReadingForm(); toast(`Enter both ${metric} values`,'warn'); return; }
+    unit = known ? metricInfo(metric).unit : $('rm-unit').value.trim();
+  } else unit = metricInfo(metric).unit;
+  const info = METRICS[metric] || {};
+  const pid = $('rm-person').value, when = $('rm-when').value;
+  const value = $('rm-value').value.trim(), value2 = info.parts ? $('rm-value2').value.trim() : '';
+  const context = info.contexts ? ($('rm-context').querySelector('.selected')?.dataset.val||'') : '';
+  if(!pid||!when){ toast('Person, date and time are required','warn'); return; }
+  if(!value||(info.parts&&!value2)){ toast(info.parts?'Enter both numbers':'Enter the reading as a number','warn'); return; }
+  if(info.contexts&&!context){ toast('Choose when it was taken: '+info.contexts.join(', '),'warn'); return; }
+  if(new Date(when)>Date.now()+3600e3){ toast('The date is in the future','warn'); return; }
+  const odd = info.range && [value,value2].filter(Boolean).some(v=>+v<info.range[0]||+v>info.range[1]);
+  if((odd||(info.parts&&+value<=+value2)) && !confirm(`${value2?value+'/'+value2:value} ${unit} looks unusual for ${metric}. Save it anyway?`)) return;
+  const payload = {person_id:pid,metric,measured_at:when.slice(0,16),context,value,value2,unit,notes:$('rm-notes').value.trim()};
+  overlay(true,'Saving reading...',50);
+  try {
+    const rid = $('rm-id').value, opts = b=>({method:rid?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+    await api('/api/measurements'+(rid?'/'+rid:''), opts(rid?payload:{id:S.draftId,...payload}));
+    await loadAll(); closeModal('reading-modal'); renderAll(); overlay(false); toast('Reading saved');
+  } catch(e){ overlay(false); toast(e.message,'err'); }
+}
+async function deleteReading() {
+  const rid = $('rm-id').value; if(!rid||!confirm('Delete this reading?')) return;
+  overlay(true,'Deleting...',50);
+  try {
+    await api('/api/measurements/'+rid,{method:'DELETE'});
+    await loadAll(); closeModal('reading-modal'); renderAll(); overlay(false); toast('Deleted');
+  } catch(e){ overlay(false); toast(e.message,'err'); }
+}
+
+// ── PDF of the graph and its readings. Drawn on canvas so names in Kannada or Hindi come out right
+async function readingsPdf() {
+  if(!window.jspdf) throw new Error('The PDF tool did not load. Check your connection and refresh.');
+  const {pid,metric} = RV, info = metricInfo(metric), rows = readingsInRange(), series = readingSeries(rows,info);
+  const W=1240, H=1754, M=90, person = getPerson(pid).name||'Removed person', pages=[];
+  let c, y;
+  const text = (s,x,yy,font,color='#1c1c1e',max=W-2*M) => {
+    c.font = font+" 'DM Sans', Helvetica, Arial, sans-serif"; c.fillStyle=color; s=String(s);
+    if(c.measureText(s).width>max) { while(s && c.measureText(s+'…').width>max) s=s.slice(0,-1); s+='…'; }
+    c.fillText(s,x,yy);
+  };
+  const page = () => { const cv=document.createElement('canvas'); cv.width=W; cv.height=H; c=cv.getContext('2d'); c.fillStyle='#fff'; c.fillRect(0,0,W,H); pages.push(cv); y=M+30; };
+  const head = () => { ['When','Reading',info.contexts?'Taken':'','Notes'].forEach((t,i)=>text(t,[M,480,700,info.contexts?880:700][i],y,'600 22px','#6b7566')); y+=14; c.fillStyle='#e4e0d8'; c.fillRect(M,y,W-2*M,2); y+=36; };
+  page();
+  text(metric,M,y,'600 46px','#1a3a2a'); y+=46;
+  text(`${person} · ${fmtDate(rows[0].measured_at.slice(0,10))} to ${fmtDate(rows[rows.length-1].measured_at.slice(0,10))} · ${rows.length} reading${rows.length>1?'s':''}`,M,y,'400 26px','#6b7566'); y+=50;
+  if(series.length>1) { let x=M; series.forEach(s=>{ c.fillStyle=s.color; c.fillRect(x,y-11,34,5); text(s.name,x+44,y,'400 24px'); x+=80+c.measureText(s.name).width; }); y+=20; }
+  const g = chartGeometry(series,530,250), img = new Image();
+  await new Promise((ok,no)=>{ img.onload=ok; img.onerror=()=>no(new Error('Could not draw the graph')); img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(chartSvg(series,g).replace(`width="530" height="250"`,'width="1060" height="500"')); });
+  c.drawImage(img,M,y,1060,500); y+=560;
+  head();
+  const notesX = info.contexts?880:700;
+  const wrap = str => {
+    c.font = "400 24px 'DM Sans', Helvetica, Arial, sans-serif";
+    const lines = [''];
+    str.split(/\s+/).filter(Boolean).forEach(word=>{
+      const joined = (lines[lines.length-1]+' '+word).trim();
+      if(c.measureText(joined).width<=W-M-notesX || !lines[lines.length-1]) lines[lines.length-1]=joined; else lines.push(word);
+    });
+    return lines;
+  };
+  [...rows].reverse().forEach(r=>{
+    const notes = wrap(r.notes||'');
+    if(y+(notes.length-1)*30>H-M-20) { page(); head(); }
+    text(fmtWhen(r),M,y,'400 24px','#1c1c1e',370); text(`${readingValue(r)} ${info.unit}`,480,y,'600 24px','#1c1c1e',210);
+    if(info.contexts) text(r.context||'—',700,y,'400 24px','#1c1c1e',170);
+    notes.forEach((line,i)=>text(line,notesX,y+i*30,'400 24px','#6b7566',W-M-notesX)); y+=42+(notes.length-1)*30;
+  });
+  const pdf = new window.jspdf.jsPDF('p','mm','a4');
+  pages.forEach((cv,i)=>{ if(i) pdf.addPage(); pdf.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',0,0,210,297); });
+  return new File([pdf.output('blob')], safeFileName(`${person} - ${metric} - ${todayISO()}`)+'.pdf', {type:'application/pdf'});
+}
+async function exportReadings(share) {
+  overlay(true,'Preparing PDF...',50);
+  try { const f = await readingsPdf(); overlay(false); if(share) await shareFiles([f]); else { saveFile(f); toast('PDF downloaded'); } }
+  catch(e) { overlay(false); toast(e.message,'err'); }
+}
+
+// ════════════════════════════════════════════════════════
 // VAULT PAGE
 // ════════════════════════════════════════════════════════
 function renderVaultCatFilter() {
@@ -2391,11 +2872,14 @@ function renderSearch() {
   const vault   = S.vault.filter(d=>match(d,['name','category','document_number','issued_by','description']));
   const warranty = S.warranty.filter(w=>match(w,['product','notes']));
 
+  const readings = readingGroups(r=>match(r,['metric','notes']));
+
   let html='';
-  if(!people.length&&!entries.length&&!meds.length&&!ins.length&&!vault.length&&!warranty.length){
+  if(!readings.length&&!people.length&&!entries.length&&!meds.length&&!ins.length&&!vault.length&&!warranty.length){
     el.innerHTML=`<div class="empty-state"><i class="bi bi-search"></i><p>No results for "<strong>${escapeAttr(q)}</strong>"</p></div>`; return;
   }
   if(entries.length) html+=`<div class="detail-section-title" style="margin-bottom:8px;">Medical Reports (${entries.length})</div>`+entries.map(e=>`<div class="card-base card-tap" onclick="openEntryDetail('${e.id}')"><div style="font-weight:600;font-size:0.85rem;">${escapeAttr(e.name)}</div><div style="font-size:0.72rem;color:var(--muted);">${escapeAttr(getPerson(e.person_id).name||'—')} · ${fmtDate(e.date)}</div></div>`).join('');
+  if(readings.length) html+=`<div class="detail-section-title" style="margin:12px 0 8px;">Vitals (${readings.length})</div>`+readings.map(g=>readingCardHtml(g)).join('');
   if(meds.length) html+=`<div class="detail-section-title" style="margin:12px 0 8px;">Medicines (${meds.length})</div>`+meds.map(m=>`<div class="card-base card-tap" onclick="openMedicineDetail('${m.id}')"><div style="font-weight:600;font-size:0.85rem;">${escapeAttr(m.medicine_name)}</div><div style="font-size:0.72rem;color:var(--muted);">${escapeAttr(getPerson(m.person_id).name||'—')} · ${escapeAttr(m.dosage||'')}</div></div>`).join('');
   if(ins.length) html+=`<div class="detail-section-title" style="margin:12px 0 8px;">Insurance (${ins.length})</div>`+ins.map(i=>insCardHtml(i)).join('');
   if(vault.length) html+=`<div class="detail-section-title" style="margin:12px 0 8px;">Documents (${vault.length})</div>`+vault.map(d=>vaultCardHtml(d)).join('');
@@ -2460,6 +2944,7 @@ function openPersonDetail(pid) {
   const meds    = S.medicines.filter(m=>m.person_id===pid&&medIsCurrent(m));
   const entries = S.entries.filter(e=>e.person_id===pid).sort((a,b)=>ts(b.date)-ts(a.date)).slice(0,3);
   const age     = ageOf(p.dob);
+  const vitals  = readingGroups(r=>r.person_id===pid);
 
   $('person-detail-content').innerHTML=`
     <div style="margin-bottom:18px;">
@@ -2478,6 +2963,11 @@ function openPersonDetail(pid) {
       <div class="detail-section-title">Current Medicines</div>
       ${meds.length ? `<div class="card-base" style="padding:10px 14px;">${meds.map(m=>`<div class="med-row"><div class="med-dot"></div><div><div class="med-name">${escapeAttr(m.medicine_name)} <span style="font-weight:400;color:var(--muted);font-size:0.75rem;">${escapeAttr(m.dosage||'')}</span></div><div class="med-meta">${escapeAttr(whenLabel(m))} · Since ${fmtDate(m.from_date)}</div></div></div>`).join('')}</div>` : '<p style="font-size:0.8rem;color:var(--muted);">No ongoing medicines</p>'}
     </div>
+
+    ${vitals.length?`<div class="detail-section">
+      <div class="detail-section-title">Vitals</div>
+      ${vitals.map(g=>readingCardHtml(g,false)).join('')}
+    </div>`:''}
 
     <div class="detail-section">
       <div class="detail-section-title">Recent Medical Reports</div>
@@ -2763,7 +3253,7 @@ async function openEntryDetail(eid) {
           ${a.value?`<div style="font-size:0.9rem;font-weight:600;color:var(--brand);margin-top:2px;">${escapeAttr(a.value)}</div>`:''}
           ${a.datetime?`<div style="font-size:0.72rem;color:var(--muted);">${new Date(a.datetime).toLocaleString('en-IN')}</div>`:''}
           ${a.description?`<div style="font-size:0.78rem;color:var(--muted);margin-top:3px;">${escapeAttr(a.description)}</div>`:''}
-          ${parseFileLinks(a.file_drive_link).map((link,i,arr)=>`<a href="${getProxyUrl(link, fileDownloadName(a.name, i, arr.length))}" target="_blank" style="font-size:0.75rem;color:var(--accent);margin-top:6px;margin-right:8px;display:inline-block;"><i class="bi bi-cloud me-1"></i>File ${i+1}</a>`).join('')}
+          ${fileLinksHtml(parseFileLinks(a.file_drive_link), a.name)}
         </div>`).join('')}
       </div>`:''}
 
@@ -2967,7 +3457,7 @@ function openInsuranceDetail(iid) {
       ${[['Persons Covered',persons],['Policy No.',ins.policy_number],['Sum Insured',ins.sum_insured?fmtMoney(ins.sum_insured):''],['Premium',ins.premium_amount?fmtMoney(ins.premium_amount)+' / '+ins.premium_frequency:''],['Next Due',ins.premium_due_date?dueLabel:''],['Renewal',ins.renewal_date?fmtDate(ins.renewal_date):'']].filter(([,v])=>v).map(([l,v])=>`<div class="detail-row"><span class="detail-label">${l}</span><span class="detail-val">${escapeAttr(v)}</span></div>`).join('')}
     </div>
     ${ins.notes?`<div class="detail-section"><div class="detail-section-title">Notes</div><div style="font-size:0.82rem;">${escapeAttr(ins.notes)}</div></div>`:''}
-    ${ins.file_drive_links?(ins.file_drive_links.split(',').filter(Boolean).map((l,i,arr)=>`<a href="${getProxyUrl(l, fileDownloadName(ins.policy_name||ins.provider||'insurance', i, arr.length))}" target="_blank" style="display:inline-block;margin-right:8px;font-size:0.78rem;color:var(--accent);"><i class="bi bi-cloud me-1"></i>Document ${i+1}</a>`).join('')):''}`;
+    ${fileLinksHtml(parseFileLinks(ins.file_drive_links), ins.policy_name||ins.provider||'insurance', 'Document')}`;
   $('detail-modal-footer').innerHTML=`<button class="btn-secondary-brand" onclick="closeModal('detail-modal')">Close</button>`;
   openModal('detail-modal');
 }
@@ -3122,7 +3612,7 @@ function openVaultDetail(vid) {
       ${rows.map(([l,v])=>`<div class="detail-row"><span class="detail-label">${l}</span><span class="detail-val">${escapeAttr(v)}</span></div>`).join('')}
     </div>`:''}
     ${d.description?`<div class="detail-section"><div class="detail-section-title">Notes</div><div style="font-size:0.82rem;white-space:pre-wrap;">${escapeAttr(d.description)}</div></div>`:''}
-    ${links.length?`<div class="detail-section"><div class="detail-section-title">Files (${links.length})</div>${links.map((l,i,arr)=>`<a href="${escapeAttr(getProxyUrl(l, fileDownloadName(d.name||'document', i, arr.length)))}" target="_blank" style="display:inline-block;margin-right:8px;margin-bottom:4px;font-size:0.78rem;color:var(--accent);"><i class="bi bi-cloud me-1"></i>File ${i+1}</a>`).join('')}</div>`:''}`;
+    ${links.length?`<div class="detail-section"><div class="detail-section-title">Files (${links.length})</div>${fileLinksHtml(links, d.name||'document')}</div>`:''}`;
   $('detail-modal-footer').innerHTML=`<button class="btn-secondary-brand" onclick="closeModal('detail-modal')">Close</button>`;
   openModal('detail-modal');
 }
@@ -3220,7 +3710,7 @@ function openWarrantyDetail(wid) {
       ${[['Purchase Date',d.purchase_date?fmtDate(d.purchase_date):''],['Warranty Till',d.warranty_till?fmtDate(d.warranty_till):'']].filter(([,v])=>v).map(([l,v])=>`<div class="detail-row"><span class="detail-label">${l}</span><span class="detail-val">${escapeAttr(v)}</span></div>`).join('')}
     </div>
     ${d.notes?`<div class="detail-section"><div class="detail-section-title">Notes</div><div style="font-size:0.82rem;">${escapeAttr(d.notes)}</div></div>`:''}
-    ${d.file_drive_links?(d.file_drive_links.split(',').filter(Boolean).map((l,i,arr)=>`<a href="${getProxyUrl(l, fileDownloadName(d.product||'warranty', i, arr.length))}" target="_blank" style="display:inline-block;margin-right:8px;margin-bottom:4px;font-size:0.78rem;color:var(--accent);"><i class="bi bi-cloud me-1"></i>Invoice ${i+1}</a>`).join('')):''}`;
+    ${fileLinksHtml(parseFileLinks(d.file_drive_links), d.product||'warranty', 'Invoice')}`;
   $('detail-modal-footer').innerHTML=`<button class="btn-secondary-brand" onclick="closeModal('detail-modal')">Close</button>`;
   openModal('detail-modal');
 }

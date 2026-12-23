@@ -29,6 +29,7 @@ class DataService:
         self.drive_service = build('drive', 'v3', credentials=self.credentials) if self.credentials else None
         # Reentrant: a read-then-write must hold it throughout
         self.lock = threading.RLock()
+        self._ready_tables = set()
 
     def _get_credentials(self):
         creds = None
@@ -47,6 +48,34 @@ class DataService:
             with open('token.json', 'w') as token:
                 token.write(creds.to_json())
         return creds
+
+    def ensure_table(self, sheet_name, columns):
+        """Create a tab added in a later version, so upgrading needs no manual step."""
+        if not self.sheets_service or sheet_name in self._ready_tables:
+            return
+        with self.lock:
+            api = self.sheets_service.spreadsheets()
+
+            def exists():
+                meta = api.get(spreadsheetId=self.spreadsheet_id, fields='sheets.properties.title').execute(num_retries=RETRIES)
+                return any(s['properties']['title'] == sheet_name for s in meta.get('sheets', []))
+
+            if not exists():
+                try:
+                    api.batchUpdate(spreadsheetId=self.spreadsheet_id, body={
+                        'requests': [{'addSheet': {'properties': {'title': sheet_name}}}]}).execute()
+                except Exception:
+                    if not exists():  # otherwise another worker just created it
+                        raise
+            # Only ever write headers to an empty tab
+            if not self._read_rows(sheet_name):
+                api.values().update(
+                    spreadsheetId=self.spreadsheet_id,
+                    range=f"{sheet_name}!A1",
+                    valueInputOption="RAW",
+                    body={"values": [columns]}
+                ).execute(num_retries=RETRIES)
+            self._ready_tables.add(sheet_name)
 
     def _read_rows(self, sheet_name):
         with self.lock:

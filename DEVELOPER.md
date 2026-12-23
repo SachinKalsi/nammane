@@ -113,6 +113,22 @@ Prescribed medicines linked to a medical visit or family member.
 - `created_at` (ISO timestamp)
 - `is_deleted` (boolean flag)
 
+### Table: `Health_Measurements`
+One row per reading (Vitals). The app creates this tab itself on first use, so existing installs need no manual step.
+- `id` (string, UUID)
+- `person_id` (foreign key linking to `People.id`)
+- `metric` (string, e.g. "Blood Pressure", "Blood Glucose", or any custom name)
+- `measured_at` (local date-time, `YYYY-MM-DDTHH:MM`)
+- `context` (string, glucose only: "Fasting", "Before food", "After food")
+- `value` (number; systolic for blood pressure)
+- `value2` (number, blood pressure only: diastolic)
+- `unit` (string)
+- `notes` (text)
+- `created_at` (ISO timestamp)
+- `is_deleted` (boolean flag)
+
+Built-in metrics are defined in `METRICS` in `templates/index.html`.
+
 ### Table: `Health_Insurance`
 Stores insurance policy records and documents.
 - `id` (string, UUID)
@@ -179,7 +195,7 @@ Because Google Drive links are not publicly accessible and require authenticatio
 3. The same proxy is reused on edit-save when new images are uploaded: the client fetches existing Drive files to decide whether to merge images into a PDF (see §5.5).
 4. The backend validates the `token` argument.
 5. If authorized, the backend extracts the `file_id` from the Google Drive `webViewLink` and calls the Drive API's `get_media()` method to fetch raw bytes.
-6. It streams the raw file bytes back with the original MIME type and a `Content-Disposition: inline; filename="..."` header (falls back to the Drive filename if `name` is omitted). Types other than PDF and common images are sent as `attachment`, so uploaded HTML or SVG can't run script on this origin.
+6. It streams the raw file bytes back with the original MIME type and a `Content-Disposition: inline; filename="..."` header (falls back to the Drive filename if `name` is omitted). Types other than PDF and common images are sent as `attachment`, so uploaded HTML or SVG can't run script on this origin. Adding `&download=1` always sends an attachment.
 
 ### 4.3 Save Semantics
 - **Retries are safe:** each form keeps one record id, and creating an id that already exists updates it.

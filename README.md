@@ -9,6 +9,8 @@ Designed to be hosted entirely for **free** on the Oracle Cloud Free Tier, it us
 ## ✨ Features
 
 - **Health Module**: Track medical visits, upload prescriptions, blood reports, and manage ongoing family medicines.
+- **Vitals Log**: Record blood pressure, glucose (fasting, before and after food), HbA1c, weight, height or anything else measurable. See it as a graph over time and share it as a PDF.
+- **Download & Share**: Save any file, or send it straight to WhatsApp or Mail from the phone's share sheet (sharing needs HTTPS).
 - **Insurance Tracker**: Keep all health, life, and vehicle insurance policies in one place. Never miss a premium due date.
 - **Documents Vault (WIP)**: Securely store Identity cards (PAN, Aadhaar, Passports), Property documents, and vehicle RCs.
 - **Smart Photo Uploads**: Photos are compressed in the browser before upload. Two or more images (including ones added later on edit) are auto-merged into a single multi-page PDF. Existing PDFs are left as separate files.
